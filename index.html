@@ -22,19 +22,23 @@ h2{margin:0 0 10px;font-size:17px}
 button{background:#4f46e5;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
 button.alt{background:#e5e7eb;color:#111}
 button.red{background:#dc2626}
+button.green{background:#16a34a}
 input,textarea,select{width:100%;padding:9px;margin:4px 0 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px}
 .bar{height:18px;background:#e5e7eb;border-radius:9px;overflow:hidden}
 .bar>div{height:100%;background:linear-gradient(90deg,#22c55e,#16a34a)}
 .opt{display:block;width:100%;text-align:left;margin:5px 0;background:#eef2ff;color:#1e1b4b}
 .ok{color:#16a34a;font-weight:600}.no{color:#dc2626;font-weight:600}
-.tabs{display:flex;gap:6px;margin-bottom:12px}
-.tabs button{flex:1;background:#e5e7eb;color:#111}.tabs button.on{background:#4f46e5;color:#fff}
+.tabs{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto}
+.tabs button{flex:1;background:#e5e7eb;color:#111;padding:9px 6px;font-size:13px;white-space:nowrap}.tabs button.on{background:#4f46e5;color:#fff}
 table{width:100%;border-collapse:collapse;font-size:14px}
 td,th{padding:7px;border-bottom:1px solid #e5e7eb;text-align:left}
 .small{font-size:12px;color:#6b7280}
 .center{text-align:center;padding:60px 16px}
 .avatar{border-radius:50%;object-fit:cover;background:#c7d2fe;color:#3730a3;font-weight:700;text-align:center;font-size:24px;flex-shrink:0;display:block}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.qimg{max-width:100%;border-radius:8px;margin:8px 0;display:block}
+.item{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #e5e7eb}
+.warn{background:#fef2f2;border:1px solid #fecaca}
 label{font-size:12px;color:#6b7280}
 a{color:#4f46e5}
 </style>
@@ -46,7 +50,6 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.0/firebase
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import {getFirestore,doc,getDoc,setDoc,addDoc,updateDoc,deleteDoc,collection,query,where,getDocs,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-/* ====== ISI BAGIAN INI (lihat PANDUAN.md) ====== */
 const firebaseConfig = {
   apiKey: "AIzaSyBJLXFKZ6xmq3F3BdQROkPx_3F0TXpQtW4",
   authDomain: "tsm27-13d12.firebaseapp.com",
@@ -57,6 +60,8 @@ const firebaseConfig = {
 };
 const TEACHER_EMAILS = ["rfallen154@gmail.com"]; // harus sama dengan di firestore.rules
 const XP_PER_LEVEL = 100;
+const WARN_BELOW = 50; // kesiapan (%) di bawah angka ini ditandai "perlu perhatian"
+const ASPECTS = [["k3", "K3 (keselamatan kerja)"], ["prosedur", "Prosedur kerja"], ["hasil", "Hasil pekerjaan"], ["waktu", "Ketepatan waktu"]];
 /* =============================================== */
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
@@ -67,7 +72,10 @@ const db = getFirestore(app);
 const $ = document.getElementById("app");
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
-let me = null, isTeacher = false, tab = "soal", sTab = "home", profUid = null;
+const fmtDate = s => s ? new Date(s + "T00:00:00").toLocaleDateString("id-ID", {day: "numeric", month: "long", year: "numeric"}) : "";
+const daysTo = s => Math.round((new Date(s + "T00:00:00") - new Date(today() + "T00:00:00")) / 86400000);
+const tsOf = x => (x && x.seconds) || 0;
+let me = null, isTeacher = false, tab = "soal", sTab = "home", profUid = null, kompUid = null;
 
 const avatar = (p, size = 64) => p.photo
   ? `<img class="avatar" style="width:${size}px;height:${size}px" src="${esc(p.photo)}" alt="">`
@@ -86,6 +94,34 @@ function resizeImage(file, max = 240) {
     img.onerror = rej;
     img.src = URL.createObjectURL(file);
   });
+}
+
+// untuk gambar soal: tidak dipotong, hanya dikecilkan
+function fitImage(file, max = 640) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const draw = (m, q) => {
+        const r = Math.min(1, m / Math.max(img.width, img.height)), c = document.createElement("canvas");
+        c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        return c.toDataURL("image/jpeg", q);
+      };
+      let d = draw(max, 0.7);
+      if (d.length > 250000) d = draw(480, 0.55);
+      res(d);
+    };
+    img.onerror = rej;
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+function downloadCsv(rows, name) {
+  const csv = "﻿" + rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
 }
 
 const studentTabs = () => `<div class="tabs"><button data-st="home" class="${sTab==='home'?'on':''}">Beranda</button><button data-st="profil" class="${sTab==='profil'?'on':''}">Profil</button></div>`;
@@ -160,11 +196,16 @@ async function studentView() {
   const prof = (await getDoc(doc(db, "users", me.uid))).data() || {};
   if (!prof.nis || !prof.kelas) sTab = "profil";
   if (sTab === "profil") return profileView(prof);
-  const [questions, subs, practice] = await Promise.all([
+  const [questions, subs, practice, units, comps, anns, examSnap] = await Promise.all([
     list(collection(db, "questions")),
     list(query(collection(db, "submissions"), where("uid", "==", me.uid))),
-    list(query(collection(db, "practice"), where("uid", "==", me.uid)))
+    list(query(collection(db, "practice"), where("uid", "==", me.uid))),
+    list(collection(db, "units")),
+    list(query(collection(db, "competency"), where("uid", "==", me.uid))),
+    list(collection(db, "announcements")),
+    getDoc(doc(db, "settings", "exam"))
   ]);
+  const exam = examSnap.exists() ? examSnap.data() : null;
   const keys = await getKeys(subs);
   const subBy = Object.fromEntries(subs.map(s => [s.qid, s]));
   let xp = 0;
@@ -178,25 +219,51 @@ async function studentView() {
 
   const qHtml = visible.map(q => {
     const s = subBy[q.id];
+    const img = q.image ? `<img class="qimg" src="${esc(q.image)}" alt="">` : "";
     if (s) {
       const right = keys[q.id] === s.choice;
-      return `<div class="card"><div class="small">${q.date} · ${q.xp} XP</div><b>${esc(q.text)}</b>
+      return `<div class="card"><div class="small">${q.date} · ${q.xp} XP</div><b>${esc(q.text)}</b>${img}
       <p>Jawabanmu: ${esc(q.options[s.choice])}<br><span class="${right?'ok':'no'}">${right?'Benar +'+q.xp+' XP':'Salah. Jawaban benar: '+esc(q.options[keys[q.id]])}</span></p></div>`;
     }
-    return `<div class="card"><div class="small">${q.date} · ${q.xp} XP</div><b>${esc(q.text)}</b>
+    return `<div class="card"><div class="small">${q.date} · ${q.xp} XP</div><b>${esc(q.text)}</b>${img}
     ${q.options.map((o, i) => `<button class="opt" data-q="${q.id}" data-c="${i}">${esc(o)}</button>`).join("")}</div>`;
   }).join("") || `<div class="card small">Belum ada soal.</div>`;
 
-  const pHtml = practice.map(p => `<tr><td>${esc(p.title)}<br><a href="${esc(p.videoUrl)}" target="_blank" rel="noopener">Lihat video</a></td>
-    <td>${p.score == null ? '<span class="small">Belum dinilai</span>' : '<b>' + p.score + '</b>'}${p.feedback ? '<br><span class="small">' + esc(p.feedback) + '</span>' : ''}</td></tr>`).join("");
+  const pHtml = practice.map(p => {
+    const rub = p.rubric ? ASPECTS.filter(([k]) => p.rubric[k] != null).map(([k, l]) =>
+      `<div class="small">${l}: <b>${p.rubric[k]}</b>${p.notes && p.notes[k] ? " – " + esc(p.notes[k]) : ""}</div>`).join("") : "";
+    return `<tr><td>${esc(p.title)}<br><a href="${esc(p.videoUrl)}" target="_blank" rel="noopener">Lihat video</a></td>
+    <td>${p.score == null ? '<span class="small">Belum dinilai</span>' : '<b>Nilai ' + p.score + '</b>'}${rub}${p.feedback ? '<div class="small">' + esc(p.feedback) + '</div>' : ''}</td></tr>`;
+  }).join("");
 
-  shell("Halo, " + esc(prof.name || me.displayName || "Murid"), studentTabs() + `
+  const countdown = exam && exam.date ? (() => {
+    const d = daysTo(exam.date);
+    return `<div class="card" style="background:#eef2ff"><b>${esc(exam.title || "Uji Kompetensi")}</b>
+      <div style="font-size:26px;font-weight:700;color:#4f46e5">${d > 0 ? d + " hari lagi" : d === 0 ? "Hari ini!" : "Sudah lewat"}</div>
+      <div class="small">${fmtDate(exam.date)}</div></div>`;
+  })() : "";
+
+  const annHtml = [...anns].sort((a, b) => tsOf(b.createdAt) - tsOf(a.createdAt)).slice(0, 3).map(a =>
+    `<div class="card"><div class="small">${tsOf(a.createdAt) ? new Date(tsOf(a.createdAt) * 1000).toLocaleDateString("id-ID") : ""}</div>${esc(a.text)}</div>`).join("");
+
+  const compBy = Object.fromEntries(comps.map(c => [c.unitId, c]));
+  const done = units.filter(u => compBy[u.id] && compBy[u.id].status === "K").length;
+  const compHtml = units.length ? `<div class="card"><h2>Kompetensi (${done} dari ${units.length} tuntas)</h2>
+    <div class="bar" style="margin-bottom:6px"><div style="width:${Math.round(done / units.length * 100)}%"></div></div>
+    ${[...units].sort((a, b) => (a.order || 0) - (b.order || 0)).map(u => {
+      const c = compBy[u.id];
+      const st = c ? (c.status === "K" ? '<span class="ok">Kompeten</span>' : '<span class="no">Belum kompeten</span>') : '<span class="small">Belum dinilai</span>';
+      return `<div class="item"><span>${esc(u.name)}${c && c.note ? '<br><span class="small">' + esc(c.note) + '</span>' : ''}</span><span style="text-align:right;white-space:nowrap">${st}</span></div>`;
+    }).join("")}</div>` : "";
+
+  shell("Halo, " + esc(prof.name || me.displayName || "Murid"), studentTabs() + countdown + (annHtml ? `<h2>Pengumuman</h2>${annHtml}` : "") + `
   <div class="card"><div style="display:flex;gap:12px;align-items:center;margin-bottom:10px">${avatar(prof)}<div><b>${esc(prof.name || me.displayName)}</b><div class="small">${esc(prof.kelas || "")} · NIS ${esc(prof.nis || "")}</div></div></div>
     <h2>Level ${level} · ${xp} XP</h2>
     <div class="bar"><div style="width:${inLevel}%"></div></div>
     <p class="small">${XP_PER_LEVEL - inLevel} XP lagi ke level berikutnya</p>
     <b>Kesiapan: ${ready}%</b> <span class="small">(${xp} dari ${totalXp} XP yang tersedia)</span>
     <div class="bar" style="margin-top:6px"><div style="width:${ready}%;background:linear-gradient(90deg,#f59e0b,#ef4444)"></div></div></div>
+  ${compHtml}
   <h2>Soal Harian</h2>${qHtml}
   <div class="card"><h2>Nilai Praktek</h2>
     <input id="ptitle" placeholder="Judul praktek"><input id="purl" placeholder="Link video (YouTube tidak publik / Google Drive, https://...)">
@@ -220,58 +287,110 @@ async function studentView() {
 }
 
 /* ---------- GURU ---------- */
+const TAB_LABEL = {soal: "Soal", praktek: "Praktek", kompetensi: "Kompetensi", info: "Info", rekap: "Rekap"};
+
 async function teacherView() {
   shell("Dashboard Guru", `<div class="center">Memuat…</div>`);
-  const [users, questions, subs, practice] = await Promise.all([
+  const [users, questions, subs, practice, units, comps, anns, examSnap] = await Promise.all([
     list(collection(db, "users")), list(collection(db, "questions")),
-    list(collection(db, "submissions")), list(collection(db, "practice"))
+    list(collection(db, "submissions")), list(collection(db, "practice")),
+    list(collection(db, "units")), list(collection(db, "competency")),
+    list(collection(db, "announcements")), getDoc(doc(db, "settings", "exam"))
   ]);
+  const exam = examSnap.exists() ? examSnap.data() : null;
   const keys = await getKeys(subs);
   const qBy = Object.fromEntries(questions.map(q => [q.id, q]));
   const xpOf = uid => subs.filter(s => s.uid === uid && qBy[s.qid] && keys[s.qid] === s.choice).reduce((a, s) => a + qBy[s.qid].xp, 0);
   const totalXp = questions.reduce((a, q) => a + q.xp, 0);
+  const sortedUnits = [...units].sort((a, b) => (a.order || 0) - (b.order || 0));
+  const compOf = (uid, unitId) => comps.find(c => c.uid === uid && c.unitId === unitId);
+  const stats = users.map(u => {
+    const x = xpOf(u.id), r = totalXp ? Math.round(x / totalXp * 100) : 0;
+    const pr = practice.filter(p => p.uid === u.id && p.score != null).map(p => p.score);
+    const avg = pr.length ? Math.round(pr.reduce((a, b) => a + b, 0) / pr.length) : null;
+    const k = comps.filter(c => c.uid === u.id && c.status === "K" && units.some(un => un.id === c.unitId)).length;
+    return {u, x, ready: r, avg, k};
+  });
 
-  let body = `<div class="tabs">${["soal","praktek","rekap"].map(x => `<button data-tab="${x}" class="${tab===x?'on':''}">${x[0].toUpperCase()+x.slice(1)}</button>`).join("")}</div>`;
+  let body = `<div class="tabs">${Object.keys(TAB_LABEL).map(x => `<button data-tab="${x}" class="${tab===x?'on':''}">${TAB_LABEL[x]}</button>`).join("")}</div>`;
 
   if (tab === "soal") {
     body += `<div class="card"><h2>Buat Soal Harian</h2>
       <input id="qtext" placeholder="Pertanyaan">
+      <label>Gambar soal (opsional)</label><input id="qimg" type="file" accept="image/*">
       <input class="qo" placeholder="Pilihan A"><input class="qo" placeholder="Pilihan B"><input class="qo" placeholder="Pilihan C"><input class="qo" placeholder="Pilihan D">
       <select id="qans"><option value="0">Jawaban benar: A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select>
       <input id="qxp" type="number" value="10" min="1" placeholder="XP"><input id="qdate" type="date" value="${today()}">
       <button id="qadd">Simpan Soal</button></div>
-      <div class="card"><h2>Daftar Soal (${questions.length})</h2><table>${questions.sort((a,b)=>b.date.localeCompare(a.date)).map(q =>
-      `<tr><td>${q.date}<br><b>${esc(q.text)}</b><br><span class="small">Benar: ${esc(q.options[keys[q.id]] ?? '?')} · ${q.xp} XP</span></td><td><button class="red" data-del="${q.id}">Hapus</button></td></tr>`).join("")}</table></div>`;
+      <div class="card"><h2>Daftar Soal (${questions.length})</h2><table>${[...questions].sort((a,b)=>b.date.localeCompare(a.date)).map(q =>
+      `<tr><td>${q.date}<br><b>${esc(q.text)}</b>${q.image ? '<br><span class="small">[ada gambar]</span>' : ''}<br><span class="small">Benar: ${esc(q.options[keys[q.id]] ?? '?')} · ${q.xp} XP</span></td><td><button class="red" data-del="${q.id}">Hapus</button></td></tr>`).join("")}</table></div>`;
   }
+
   if (tab === "praktek") {
-    body += practice.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)).map(p => `<div class="card">
+    body += [...practice].sort((a, b) => tsOf(b.createdAt) - tsOf(a.createdAt)).map(p => `<div class="card">
       <b>${esc(p.name)}</b> · ${esc(p.title)}<br><a href="${esc(p.videoUrl)}" target="_blank" rel="noopener">Buka video</a>
-      <input id="s_${p.id}" type="number" min="0" max="100" placeholder="Nilai 0-100" value="${p.score ?? ''}">
-      <input id="f_${p.id}" placeholder="Catatan (opsional)" value="${esc(p.feedback)}">
+      ${ASPECTS.map(([k, l]) => `<label>${l} (0-100)</label><div class="row2"><input id="r_${p.id}_${k}" type="number" min="0" max="100" value="${p.rubric && p.rubric[k] != null ? p.rubric[k] : ''}"><input id="n_${p.id}_${k}" placeholder="Catatan" value="${esc(p.notes && p.notes[k])}"></div>`).join("")}
+      <label>Catatan umum</label><input id="f_${p.id}" value="${esc(p.feedback)}">
+      <div class="small" style="margin-bottom:8px">Nilai akhir = rata-rata aspek yang diisi.${p.score != null ? ' Sekarang: <b>' + p.score + '</b>' : ''}</div>
       <button data-score="${p.id}">Simpan Nilai</button></div>`).join("") || `<div class="card small">Belum ada video.</div>`;
   }
+
+  if (tab === "kompetensi") {
+    body += `<div class="card"><h2>Unit Kompetensi (${units.length})</h2>
+      <input id="uname" placeholder="Nama unit, mis. Overhaul sistem rem"><button id="uadd">Tambah Unit</button>
+      <table style="margin-top:8px">${sortedUnits.map(u => `<tr><td>${esc(u.name)}</td><td><button class="red" data-udel="${u.id}">Hapus</button></td></tr>`).join("")}</table></div>
+      <div class="card"><h2>Penilaian per Murid</h2>
+      <select id="kstu"><option value="">Pilih murid…</option>${users.map(u => `<option value="${u.id}" ${u.id===kompUid?'selected':''}>${esc(u.name)}</option>`).join("")}</select>
+      ${users.some(u => u.id === kompUid) ? (sortedUnits.map(u => {
+        const c = compOf(kompUid, u.id);
+        const st = c ? (c.status === "K" ? '<span class="ok">Kompeten</span>' : '<span class="no">Belum kompeten</span>') : '<span class="small">Belum dinilai</span>';
+        return `<div style="padding:8px 0;border-bottom:1px solid #e5e7eb"><b>${esc(u.name)}</b> · ${st}
+          <input id="kn_${u.id}" placeholder="Catatan (opsional)" value="${esc(c && c.note)}">
+          <div class="row2"><button class="green" data-k="K" data-u="${u.id}">Kompeten</button><button class="red" data-k="BK" data-u="${u.id}">Belum</button></div></div>`;
+      }).join("") || '<p class="small">Tambah unit kompetensi dulu.</p>') : ''}</div>`;
+  }
+
+  if (tab === "info") {
+    body += `<div class="card"><h2>Hitung Mundur Ujian</h2>
+      <input id="etitle" placeholder="Nama ujian" value="${esc((exam && exam.title) || 'Uji Kompetensi')}">
+      <input id="edate" type="date" value="${esc(exam && exam.date)}"><button id="esave">Simpan</button></div>
+      <div class="card"><h2>Pengumuman</h2><textarea id="atext" rows="3" placeholder="Tulis pengumuman untuk murid…"></textarea><button id="aadd">Kirim Pengumuman</button></div>
+      ${[...anns].sort((a, b) => tsOf(b.createdAt) - tsOf(a.createdAt)).map(a => `<div class="card"><div class="small">${tsOf(a.createdAt) ? new Date(tsOf(a.createdAt) * 1000).toLocaleDateString("id-ID") : ""}</div>${esc(a.text)}<div style="margin-top:8px"><button class="red" data-adel="${a.id}">Hapus</button></div></div>`).join("")}`;
+  }
+
   if (tab === "rekap") {
+    const low = stats.filter(s => s.ready < WARN_BELOW);
+    body += `<div class="card ${low.length ? 'warn' : ''}"><h2>Perlu perhatian (kesiapan di bawah ${WARN_BELOW}%)</h2>
+      ${low.length ? low.map(s => `<div class="item"><span>${esc(s.u.name)} <span class="small">${esc(s.u.kelas || "")}</span></span><b>${s.ready}%</b></div>`).join("") : '<span class="small">Semua murid di atas batas.</span>'}</div>`;
     const sel = users.find(u => u.id === profUid);
-    if (sel) body += `<div class="card"><div style="display:flex;gap:14px;align-items:center">${avatar(sel, 80)}<div><h2 style="margin:0">${esc(sel.name)}</h2><span class="small">${esc(sel.email)}</span></div></div>
+    if (sel) {
+      const st = stats.find(s => s.u.id === sel.id);
+      body += `<div class="card"><div style="display:flex;gap:14px;align-items:center">${avatar(sel, 80)}<div><h2 style="margin:0">${esc(sel.name)}</h2><span class="small">${esc(sel.email)}</span></div></div>
+      <p style="margin-bottom:4px"><b>Kesiapan ${st.ready}%</b></p><div class="bar"><div style="width:${st.ready}%;background:linear-gradient(90deg,#f59e0b,#ef4444)"></div></div>
+      <p style="margin-bottom:4px"><b>Kompetensi ${st.k} dari ${units.length}</b></p><div class="bar"><div style="width:${units.length ? Math.round(st.k / units.length * 100) : 0}%"></div></div>
+      <p style="margin-bottom:4px"><b>Rata-rata praktek ${st.avg ?? "-"}</b></p><div class="bar"><div style="width:${st.avg || 0}%;background:#4f46e5"></div></div>
       <table style="margin-top:10px">${[["NIS / absen", sel.nis], ["Kelas", sel.kelas], ["Jenis kelamin", sel.gender], ["Tanggal lahir", sel.birth], ["No. HP", sel.hp], ["Alamat", sel.address], ["Cita-cita / hobi", sel.dream]].map(([k, v]) => `<tr><td class="small">${k}</td><td>${esc(v) || "-"}</td></tr>`).join("")}</table>
       <button class="alt" data-prof="">Tutup</button></div>`;
-    body += `<div class="card"><h2>Rekap (${users.length} murid)</h2><table><tr><th></th><th>Nama</th><th>XP</th><th>Kesiapan</th><th>Praktek</th></tr>${users.map(u => {
-      const x = xpOf(u.id), pr = practice.filter(p => p.uid === u.id && p.score != null).map(p => p.score);
-      const avg = pr.length ? Math.round(pr.reduce((a,b)=>a+b,0)/pr.length) : "-";
-      return `<tr><td>${avatar(u, 32)}</td><td><a href="#" data-prof="${u.id}">${esc(u.name)}</a><br><span class="small">${esc(u.kelas || "")}</span></td><td>${x}</td><td>${totalXp ? Math.round(x/totalXp*100) : 0}%</td><td>${avg}</td></tr>`;
-    }).join("")}</table></div>`;
+    }
+    body += `<div class="card"><h2>Rekap (${users.length} murid)</h2><button id="csv" class="green" style="margin-bottom:10px">Unduh Excel (CSV)</button>
+      <table><tr><th></th><th>Nama</th><th>XP</th><th>Siap</th><th>Praktek</th><th>Komp.</th></tr>${stats.map(s =>
+      `<tr><td>${avatar(s.u, 32)}</td><td><a href="#" data-prof="${s.u.id}">${esc(s.u.name)}</a><br><span class="small">${esc(s.u.kelas || "")}</span></td><td>${s.x}</td><td>${s.ready}%</td><td>${s.avg ?? "-"}</td><td>${s.k}/${units.length}</td></tr>`).join("")}</table></div>`;
   }
   shell("Dashboard Guru", body);
 
+  const $id = id => document.getElementById(id);
   document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; teacherView(); });
   document.querySelectorAll("[data-prof]").forEach(b => b.onclick = e => { e.preventDefault(); profUid = b.dataset.prof || null; teacherView(); });
-  const add = document.getElementById("qadd");
-  if (add) add.onclick = async () => {
-    const text = document.getElementById("qtext").value.trim();
+
+  if ($id("qadd")) $id("qadd").onclick = async () => {
+    const text = $id("qtext").value.trim();
     const options = [...document.querySelectorAll(".qo")].map(i => i.value.trim());
     if (!text || options.some(o => !o)) return alert("Lengkapi pertanyaan dan 4 pilihan.");
-    const ref = await addDoc(collection(db, "questions"), {text, options, xp: +document.getElementById("qxp").value || 10, date: document.getElementById("qdate").value, createdAt: serverTimestamp()});
-    await setDoc(doc(db, "keys", ref.id), {answer: +document.getElementById("qans").value});
+    const data = {text, options, xp: +$id("qxp").value || 10, date: $id("qdate").value, createdAt: serverTimestamp()};
+    const file = $id("qimg").files[0];
+    if (file) { try { data.image = await fitImage(file); } catch { return alert("Gambar tidak bisa dibaca."); } }
+    const ref = await addDoc(collection(db, "questions"), data);
+    await setDoc(doc(db, "keys", ref.id), {answer: +$id("qans").value});
     teacherView();
   };
   document.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
@@ -279,10 +398,51 @@ async function teacherView() {
     await deleteDoc(doc(db, "questions", b.dataset.del)); teacherView();
   });
   document.querySelectorAll("[data-score]").forEach(b => b.onclick = async () => {
-    const id = b.dataset.score, v = document.getElementById("s_" + id).value;
-    await updateDoc(doc(db, "practice", id), {score: v === "" ? null : +v, feedback: document.getElementById("f_" + id).value});
+    const id = b.dataset.score, rubric = {}, notes = {}, vals = [];
+    ASPECTS.forEach(([k]) => {
+      const v = $id(`r_${id}_${k}`).value;
+      if (v !== "") { const n = Math.max(0, Math.min(100, +v)); rubric[k] = n; vals.push(n); }
+      const t = $id(`n_${id}_${k}`).value.trim(); if (t) notes[k] = t;
+    });
+    const score = vals.length ? Math.round(vals.reduce((a, c) => a + c, 0) / vals.length) : null;
+    await updateDoc(doc(db, "practice", id), {rubric, notes, score, feedback: $id("f_" + id).value});
     b.textContent = "Tersimpan ✓";
   });
+
+  if ($id("uadd")) $id("uadd").onclick = async () => {
+    const name = $id("uname").value.trim(); if (!name) return;
+    await addDoc(collection(db, "units"), {name, order: Date.now()}); teacherView();
+  };
+  document.querySelectorAll("[data-udel]").forEach(b => b.onclick = async () => {
+    if (!confirm("Hapus unit ini?")) return;
+    await deleteDoc(doc(db, "units", b.dataset.udel)); teacherView();
+  });
+  if ($id("kstu")) $id("kstu").onchange = e => { kompUid = e.target.value || null; teacherView(); };
+  document.querySelectorAll("[data-k]").forEach(b => b.onclick = async () => {
+    const unitId = b.dataset.u, noteEl = $id("kn_" + unitId);
+    await setDoc(doc(db, "competency", kompUid + "_" + unitId), {uid: kompUid, unitId, status: b.dataset.k, note: noteEl ? noteEl.value.trim() : "", at: serverTimestamp()});
+    teacherView();
+  });
+
+  if ($id("esave")) $id("esave").onclick = async () => {
+    if (!$id("edate").value) return alert("Pilih tanggal ujian.");
+    await setDoc(doc(db, "settings", "exam"), {title: $id("etitle").value.trim() || "Uji Kompetensi", date: $id("edate").value});
+    teacherView();
+  };
+  if ($id("aadd")) $id("aadd").onclick = async () => {
+    const text = $id("atext").value.trim(); if (!text) return;
+    await addDoc(collection(db, "announcements"), {text, createdAt: serverTimestamp()}); teacherView();
+  };
+  document.querySelectorAll("[data-adel]").forEach(b => b.onclick = async () => {
+    if (!confirm("Hapus pengumuman ini?")) return;
+    await deleteDoc(doc(db, "announcements", b.dataset.adel)); teacherView();
+  });
+
+  if ($id("csv")) $id("csv").onclick = () => {
+    const rows = [["Nama", "Kelas", "NIS", "No. HP", "XP", "Kesiapan (%)", "Rata-rata praktek", "Kompeten", "Total unit"]];
+    stats.forEach(s => rows.push([s.u.name, s.u.kelas, s.u.nis, s.u.hp, s.x, s.ready, s.avg ?? "", s.k, units.length]));
+    downloadCsv(rows, "rekap-tsm27-" + today() + ".csv");
+  };
 }
 </script>
 </body>
