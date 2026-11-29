@@ -726,6 +726,7 @@ async function tDetail() {
       <h3>Simulasi ujian</h3>${sims.slice(0, 5).map(r => `<div class="item"><span>${tsOf(r.at) ? new Date(tsOf(r.at) * 1000).toLocaleDateString("id-ID") : ""} · ${esc(r.topic)} (${r.total} soal)</span><b>${simScoreOf(r) ?? "-"}</b></div>`).join("") || '<span class="small">Belum pernah.</span>'}</div>
     <div class="card noprint"><h2>Catatan pribadi guru</h2><p class="small">Hanya terlihat olehmu, tidak pernah terlihat murid.</p><textarea id="ntext" rows="2" placeholder="Mis. perlu dibimbing soal rem"></textarea><button data-act="noteadd" data-u="${prof.id}">Simpan catatan</button>
       ${nts.map(n => `<div class="item"><span>${esc(n.text)}<br><span class="small">${tsOf(n.at) ? new Date(tsOf(n.at) * 1000).toLocaleDateString("id-ID") : ""}</span></span><button class="alt" data-act="notedel" data-id="${n.id}">Hapus</button></div>`).join("")}</div>
+    <div class="card noprint warn"><h2>Hapus murid</h2><p class="small">Untuk akun ganda atau murid yang sudah pindah. Tidak bisa dibatalkan.</p><button class="red" data-act="deluser" data-u="${prof.id}">Hapus murid ini</button></div>
     ${cardHtml(prof, ds, att)}`;
 }
 A.back = () => { S.profUid = null; S.tab = "rekap"; render(); };
@@ -952,6 +953,19 @@ A.ujall = async () => {
   if (!confirm("Umumkan semua hasil yang sudah diisi ke murid masing-masing?")) return;
   for (const x of (await load("ujikom")).filter(x => !x.published)) await updateDoc(doc(db, "ujikom", x.id), {published: true});
   pending("ujikom"); toast("Semua diumumkan"); render();
+};
+
+A.deluser = async el => {
+  const uid = el.dataset.u, prof = (await load("users")).find(u => u.id === uid); if (!prof) return;
+  if (!confirm("Hapus murid " + prof.name + " dari daftar?")) return;
+  const all = confirm("Hapus JUGA semua data akun ini (jawaban, nilai, absensi, tugas, logbook, dll)?\n\nOK = hapus semua\nBatal = hanya hapus profil, data tetap tersimpan");
+  if (all) {
+    for (const n of ["submissions", "practice", "competency", "logbook", "leaves", "taskSubs", "simResults", "attendance", "notes"])
+      for (const d of await list(query(collection(db, n), where("uid", "==", uid)))) await deleteDoc(doc(db, n, d.id));
+    try { await deleteDoc(doc(db, "ujikom", uid)); } catch (e) {}
+  }
+  await deleteDoc(doc(db, "users", uid));
+  Object.keys(cache).forEach(k => delete cache[k]); S.profUid = null; S.tab = "rekap"; toast("Murid dihapus"); render();
 };
 
 </script>
