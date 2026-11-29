@@ -132,19 +132,18 @@ const avatar = (p, size = 64) => p.photo
   ? `<img class="avatar" style="width:${size}px;height:${size}px" src="${esc(p.photo)}" alt="">`
   : `<div class="avatar" style="width:${size}px;height:${size}px;line-height:${size}px;font-size:${Math.round(size*0.4)}px">${esc((p.name || "?")[0])}</div>`;
 
-function resizeImage(file, max = 240) {
-  return new Promise((res, rej) => {
-    const img = new Image();
-    img.onload = () => {
-      const s = Math.min(img.width, img.height), sx = (img.width - s) / 2, sy = (img.height - s) / 2;
-      const size = Math.min(max, s), c = document.createElement("canvas");
-      c.width = c.height = size;
-      c.getContext("2d").drawImage(img, sx, sy, s, s, 0, 0, size, size);
-      res(c.toDataURL("image/jpeg", 0.8));
-    };
-    img.onerror = rej;
-    img.src = URL.createObjectURL(file);
-  });
+async function loadImg(file) {
+  if (window.createImageBitmap) { try { const b = await createImageBitmap(file, {imageOrientation: "from-image"}); return {img: b, w: b.width, h: b.height}; } catch (e) {} }
+  const url = URL.createObjectURL(file);
+  try { const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("format gambar tidak didukung")); i.src = url; }); return {img, w: img.width, h: img.height}; }
+  finally { setTimeout(() => URL.revokeObjectURL(url), 5000); }
+}
+async function resizeImage(file, max = 240) {
+  if (file.size > 30 * 1024 * 1024) throw new Error("file terlalu besar (maks 30 MB)");
+  const {img, w, h} = await loadImg(file), s = Math.min(w, h), sx = (w - s) / 2, sy = (h - s) / 2, size = Math.min(max, s), c = document.createElement("canvas");
+  c.width = c.height = size;
+  c.getContext("2d").drawImage(img, sx, sy, s, s, 0, 0, size, size);
+  return c.toDataURL("image/jpeg", 0.8);
 }
 function fitImage(file, max = 640) {
   return new Promise((res, rej) => {
@@ -281,6 +280,13 @@ const simBestOf = rs => rs.reduce((m, r) => Math.max(m, simScoreOf(r) || 0), 0);
 const topicOptions = qs => [...new Set(qs.map(q => q.topic || "Umum"))].sort();
 
 /* ---------- kartu hasil (dipakai murid & guru) ---------- */
+function pengujiHtml(uj) {
+  const st = cache["set:ujikom"] || {}, ext = (st.externals || []).filter(Boolean);
+  const ints = (st.internals && st.internals.length ? st.internals : [st.internal || uj.examiner || ""]).filter(Boolean);
+  return (ints.length ? `<div class="small" style="margin-top:6px">Penguji internal: <b>${ints.map(esc).join(", ")}</b></div>` : "")
+    + (ext.length ? `<div class="small">Penguji eksternal: <b>${ext.map(esc).join(", ")}</b>${st.company ? " · " + esc(st.company) : ""}</div>` : (st.company ? `<div class="small">${esc(st.company)}</div>` : ""))
+    + (st.date ? `<div class="small">Tanggal ujikom: ${fmtDate(st.date)}</div>` : "");
+}
 function cardHtml(prof, ds, att) {
   const uid = prof.id, xp = xpFor(uid, ds), tot = totalXpOf(ds), ready = tot ? Math.round(xp / tot * 100) : 0;
   const prak = ds.practice.filter(p => p.uid === uid), comps = ds.competency.filter(c => c.uid === uid);
@@ -288,7 +294,7 @@ function cardHtml(prof, ds, att) {
   const simBest = simBestOf(ds.simResults.filter(r => r.uid === uid)), uj = (ds.ujikom || []).find(x => x.uid === uid || x.id === uid);
   const ac = attCounts(att), done = ds.units.filter(u => comps.some(c => c.unitId === u.id && c.status === "K")).length;
   return `<div class="card cardprint" id="card">
-    <h1>KARTU HASIL BELAJAR · TSM27</h1><div class="small">Dicetak ${fmtDate(today())}</div>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><h1>KARTU HASIL BELAJAR · TSM27</h1><div class="small">Dicetak ${fmtDate(today())}</div></div>${avatar(prof, 72)}</div>
     <table style="margin-top:10px">${[["Nama", prof.name], ["NIS / absen", prof.nis], ["Kelas", prof.kelas]].map(([k, v]) => `<tr><td class="small" style="width:35%">${k}</td><td><b>${esc(v) || "-"}</b></td></tr>`).join("")}</table>
     <h3>Ringkasan</h3>
     <table>${[["Kesiapan teori", ready + "% (" + xp + " dari " + tot + " XP)"], ["Level", Math.floor(xp / XP_PER_LEVEL) + 1],
@@ -297,7 +303,7 @@ function cardHtml(prof, ds, att) {
       ["Kehadiran", `Hadir ${ac.H} · Izin ${ac.I} · Sakit ${ac.S} · Alpa ${ac.A}`]].map(([k, v]) => `<tr><td class="small" style="width:45%">${k}</td><td><b>${esc(v)}</b></td></tr>`).join("")}</table>
     ${uj ? `<div style="margin:12px 0;padding:12px;border-radius:10px;text-align:center;border:2px solid ${uj.result === "lulus" ? "#16a34a" : "#dc2626"}"><div class="small">HASIL UJI KOMPETENSI${uj.published ? "" : " (belum diumumkan ke murid)"}</div>
       <div style="font-size:26px;font-weight:800;color:${uj.result === "lulus" ? "#16a34a" : "#dc2626"}">${uj.result === "lulus" ? "KOMPETEN / LULUS" : "BELUM LULUS"}</div>
-      ${uj.score != null && uj.score !== "" ? `<div>Nilai akhir <b>${esc(uj.score)}</b></div>` : ""}${uj.date ? `<div class="small">${fmtDate(uj.date)}</div>` : ""}${uj.note ? `<div class="small">${esc(uj.note)}</div>` : ""}${uj.examiner ? `<div class="small">Penguji: ${esc(uj.examiner)}</div>` : ""}</div>` : ""}
+      ${uj.score != null && uj.score !== "" ? `<div>Nilai akhir <b>${esc(uj.score)}</b></div>` : ""}${uj.date ? `<div class="small">${fmtDate(uj.date)}</div>` : ""}${uj.note ? `<div class="small">${esc(uj.note)}</div>` : ""}${pengujiHtml(uj)}</div>` : ""}
     <h3>Nilai praktek</h3>
     <table>${prak.map(p => `<tr><td>${esc(p.title)}${p.rubric ? '<br><span class="small">' + ASPECTS.filter(([k]) => p.rubric[k] != null).map(([k, l]) => l.split(" (")[0] + " " + p.rubric[k]).join(" · ") + '</span>' : ''}</td><td><b>${p.score ?? "-"}</b></td></tr>`).join("") || '<tr><td class="small">Belum ada.</td></tr>'}</table>
     <h3>Kompetensi</h3>
@@ -646,7 +652,8 @@ async function pProfil(prof) {
 }
 A.pphoto = async el => {
   const file = el.files[0]; if (!file) return;
-  try { S.photo = await resizeImage(file); $i("pv").innerHTML = avatar({photo: S.photo, name: val("pname")}, 80); } catch { alert("Gambar tidak bisa dibaca."); }
+  try { S.photo = await resizeImage(file); $i("pv").innerHTML = avatar({photo: S.photo, name: val("pname")}, 80); toast("Foto dipilih. Tekan Simpan Profil."); }
+  catch (e) { alert("Foto tidak bisa dipakai: " + ((e && e.message) || "gagal dibaca") + ".\nCoba foto lain berformat JPG atau PNG (bukan HEIC), atau ambil foto langsung dengan kamera."); el.value = ""; }
 };
 A.psave = async () => {
   if (!val("pname") || !val("pnis") || !val("pkelas")) return alert("Nama, NIS, dan kelas wajib diisi.");
@@ -656,6 +663,7 @@ A.psave = async () => {
 async function pKartu(prof) {
   const ds = await loadAll("questions", "submissions", "practice", "competency", "units", "taskSubs", "assignments", "simResults", "attendance", "ujikom");
   await ensureKeys([...ds.submissions.map(s => s.qid), ...ds.simResults.filter(r => r.score == null).flatMap(r => r.qids || [])]);
+  await getSet("ujikom");
   return `<div class="noprint">${backBtn()}</div>` + cardHtml(prof, ds, ds.attendance);
 }
 
@@ -678,15 +686,16 @@ const pending = (...n) => n.forEach(inval);
 async function tHome() {
   const ds = await loadAll("users", "questions", "submissions", "practice", "logbook", "leaves", "taskSubs", "simResults");
   await teacherKeys();
-  const att = await attMonth(today().slice(0, 7)), exam = await getSet("exam");
+  const att = await attMonth(today().slice(0, 7)), exam = await getSet("exam"), gp = await getSet("guru") || {};
   const studs = studentsOf(ds), t = today(), todayAtt = att.filter(a => a.date === t);
   const nPrak = ds.practice.filter(p => p.score == null).length, nLog = ds.logbook.filter(l => l.status === "menunggu").length;
   const nLv = ds.leaves.filter(l => l.status === "menunggu").length, nTask = ds.taskSubs.filter(s => s.score == null).length;
   const tot = totalXpOf(ds);
   const low = studs.filter(s => tot && Math.round(xpFor(s.id, ds) / tot * 100) < WARN_BELOW);
   const stat = (n, label, tab) => `<button class="stat" data-act="tab" data-t="${tab}"><b>${n}</b>${label}</button>`;
-  return `<div class="hero"><div style="font-size:14px;opacity:.9">${greetingWord()}</div><div style="font-size:24px;font-weight:700">Selamat datang, ${esc(TEACHER_NAME)} 👋</div>
-      <div style="font-size:13px;opacity:.9;margin-top:4px">${fmtDate(t)} · ${studs.length} murid terdaftar${exam && exam.date ? " · " + esc(exam.title || "Ujikom") + " " + (daysTo(exam.date) >= 0 ? daysTo(exam.date) + " hari lagi" : "selesai") : ""}</div></div>
+  return `<div class="hero"><div style="display:flex;gap:14px;align-items:center"><label style="cursor:pointer;margin:0;position:relative;flex-shrink:0" title="Ganti foto">${avatar({photo: gp.photo, name: TEACHER_NAME}, 64)}<span style="position:absolute;right:-2px;bottom:-2px;background:#fff;border-radius:50%;width:22px;height:22px;text-align:center;line-height:22px;font-size:12px">📷</span><input type="file" accept="image/*" data-chg="gphoto" style="display:none"></label>
+      <div><div style="font-size:14px;opacity:.9">${greetingWord()}</div><div style="font-size:22px;font-weight:700">Selamat datang, ${esc(TEACHER_NAME)} 👋</div></div></div>
+      <div style="font-size:13px;opacity:.9;margin-top:8px">${fmtDate(t)} · ${studs.length} murid terdaftar${exam && exam.date ? " · " + esc(exam.title || "Ujikom") + " " + (daysTo(exam.date) >= 0 ? daysTo(exam.date) + " hari lagi" : "selesai") : ""}</div></div>
     <h2>Perlu tindakan</h2>
     <div class="statgrid">${stat(nLv, "izin/sakit menunggu", "absensi")}${stat(nPrak, "video praktek belum dinilai", "praktek")}${stat(nTask, "tugas belum dinilai", "tugas")}${stat(nLog, "logbook menunggu", "logbook")}</div>
     <div class="card"><h2>Absensi hari ini</h2><div class="statgrid" style="margin:0">${["H", "I", "S"].map(k => `<div class="stat" style="box-shadow:none;background:#f9fafb"><b>${todayAtt.filter(a => a.status === k).length}</b>${STATUS[k]}</div>`).join("")}<div class="stat" style="box-shadow:none;background:#f9fafb"><b>${Math.max(0, studs.length - todayAtt.length)}</b>Belum absen</div></div></div>
@@ -714,7 +723,7 @@ A.detail = el => { S.tab = "rekap"; S.profUid = el.dataset.u; render(); };
 async function tDetail() {
   const ds = await loadAll("users", "questions", "submissions", "practice", "competency", "units", "taskSubs", "assignments", "simResults", "notes", "logbook", "ujikom");
   await teacherKeys();
-  const prof = ds.users.find(u => u.id === S.profUid), att = await attOf(S.profUid);
+  const prof = ds.users.find(u => u.id === S.profUid), att = await attOf(S.profUid); await getSet("ujikom");
   if (!prof) { S.profUid = null; return tRekap(); }
   const nts = ds.notes.filter(n => n.uid === prof.id).sort((a, b) => tsOf(b.at) - tsOf(a.at));
   const sims = ds.simResults.filter(r => r.uid === prof.id).sort((a, b) => tsOf(b.at) - tsOf(a.at));
@@ -927,10 +936,15 @@ A.simlock = async () => { const cur = (await getSet("sim")) || {}; await setDoc(
 
 /* ---- Ujikom: hasil Lulus / Belum Lulus ---- */
 async function tUjikom() {
-  const ds = await loadAll("users", "ujikom"), studs = studentsOf(ds), by = Object.fromEntries(ds.ujikom.map(x => [x.id, x]));
+  const ds = await loadAll("users", "ujikom"), st = await getSet("ujikom") || {}, studs = studentsOf(ds), by = Object.fromEntries(ds.ujikom.map(x => [x.id, x]));
   const n = k => ds.ujikom.filter(x => x.result === k).length, np = ds.ujikom.filter(x => !x.published).length;
   S.csvUj = [["Nama", "Kelas", "Hasil", "Nilai", "Tanggal", "Catatan", "Diumumkan"], ...studs.map(s => { const x = by[s.id] || {}; return [s.name, s.kelas, x.result === "lulus" ? "Lulus" : x.result === "belum" ? "Belum lulus" : "", x.score ?? "", x.date || "", x.note || "", x.published ? "ya" : "tidak"]; })];
-  return `<div class="card"><div class="item" style="border:0;padding:0"><h2>Hasil uji kompetensi</h2><button class="alt" data-act="csvuj">CSV</button></div>
+  return `<div class="card"><h2>Penguji &amp; pelaksanaan (sekali isi, berlaku untuk semua murid)</h2>
+    <label>Penguji internal (satu nama per baris, nama lengkap dan gelar)</label><textarea id="ujint" rows="2" placeholder="Mis. Nama Lengkap, S.Pd.">${esc((st.internals && st.internals.length ? st.internals : st.internal ? [st.internal] : []).join("\n"))}</textarea>
+    <label>Nama perusahaan / industri</label><input id="ujco" value="${esc(st.company || "")}">
+    <label>Penguji eksternal (satu nama per baris)</label><textarea id="ujext" rows="3">${esc((st.externals || []).join("\n"))}</textarea>
+    <label>Tanggal ujikom</label><input id="ujdate" type="date" value="${esc(st.date || "")}"><button data-act="ujset">Simpan</button></div>
+    <div class="card"><div class="item" style="border:0;padding:0"><h2>Hasil uji kompetensi</h2><button class="alt" data-act="csvuj">CSV</button></div>
     <div class="small">Lulus ${n("lulus")} · Belum lulus ${n("belum")} · Belum diisi ${studs.length - ds.ujikom.length} · Belum diumumkan ${np}</div>
     <p class="small">Isi hasil, lalu tekan Umumkan. Murid hanya melihat hasil yang sudah diumumkan. Catatan resmi tetap mengikuti form dari dinas.</p>
     ${np ? `<button class="green" data-act="ujall" style="width:100%">Umumkan semua yang sudah diisi (${np})</button>` : ""}</div>
@@ -946,7 +960,7 @@ A.ujsave = async el => {
   const u = el.dataset.u, r = $i("ur_" + u).value, sc = $i("us_" + u).value;
   if (!r) return alert("Pilih hasil dulu.");
   if (sc !== "" && (+sc < 0 || +sc > 100)) return alert("Nilai harus 0-100.");
-  await setDoc(doc(db, "ujikom", u), {uid: u, result: r, score: sc === "" ? null : +sc, date: val("ud_" + u), note: val("un_" + u), examiner: TEACHER_NAME, published: el.dataset.p === "1", at: serverTimestamp()});
+  await setDoc(doc(db, "ujikom", u), {uid: u, result: r, score: sc === "" ? null : +sc, date: val("ud_" + u), note: val("un_" + u), examiner: (((await getSet("ujikom")) || {}).internals || [])[0] || ((await getSet("ujikom")) || {}).internal || TEACHER_NAME, published: el.dataset.p === "1", at: serverTimestamp()});
   pending("ujikom"); toast(el.dataset.p === "1" ? "Diumumkan ke murid" : "Draf tersimpan"); const y = window.scrollY; await render(); window.scrollTo(0, y);
 };
 A.ujall = async () => {
@@ -966,6 +980,18 @@ A.deluser = async el => {
   }
   await deleteDoc(doc(db, "users", uid));
   Object.keys(cache).forEach(k => delete cache[k]); S.profUid = null; S.tab = "rekap"; toast("Murid dihapus"); render();
+};
+
+A.ujset = async () => {
+  const ints = $i("ujint").value.split("\n").map(x => x.trim()).filter(Boolean);
+  await setDoc(doc(db, "settings", "ujikom"), {internals: ints, internal: ints[0] || "", company: val("ujco"), externals: $i("ujext").value.split("\n").map(x => x.trim()).filter(Boolean), date: val("ujdate")});
+  delete cache["set:ujikom"]; toast("Tersimpan"); render();
+};
+
+A.gphoto = async el => {
+  const f = el.files[0]; if (!f) return;
+  let photo; try { photo = await resizeImage(f); } catch { return alert("Gambar tidak bisa dibaca."); }
+  await setDoc(doc(db, "settings", "guru"), {photo}); delete cache["set:guru"]; toast("Foto diperbarui"); render();
 };
 
 </script>
