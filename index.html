@@ -13,34 +13,66 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
 *{box-sizing:border-box}
+:root{--p:#4f46e5;--p2:#7c3aed}
 body{font-family:system-ui,sans-serif;margin:0;background:#f3f4f8;color:#1f2937}
-header{background:#4f46e5;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center}
+header{background:var(--p);color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
 header b{font-size:17px}
-main{max-width:760px;margin:0 auto;padding:14px}
+main{max-width:760px;margin:0 auto;padding:14px 14px 90px}
 .card{background:#fff;border-radius:12px;padding:14px;margin-bottom:14px;box-shadow:0 1px 3px #0002}
 h2{margin:0 0 10px;font-size:17px}
-button{background:#4f46e5;color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+h3{margin:14px 0 6px;font-size:15px}
+button{background:var(--p);color:#fff;border:0;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
 button.alt{background:#e5e7eb;color:#111}
 button.red{background:#dc2626}
 button.green{background:#16a34a}
-input,textarea,select{width:100%;padding:9px;margin:4px 0 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px}
-.bar{height:18px;background:#e5e7eb;border-radius:9px;overflow:hidden}
+button:disabled{opacity:.5}
+input,textarea,select{width:100%;padding:9px;margin:4px 0 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;background:#fff;color:#111}
+.bar{height:16px;background:#e5e7eb;border-radius:9px;overflow:hidden}
 .bar>div{height:100%;background:linear-gradient(90deg,#22c55e,#16a34a)}
 .opt{display:block;width:100%;text-align:left;margin:5px 0;background:#eef2ff;color:#1e1b4b}
+.opt.sel{background:var(--p);color:#fff}
 .ok{color:#16a34a;font-weight:600}.no{color:#dc2626;font-weight:600}
-.tabs{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto}
-.tabs button{flex:1;background:#e5e7eb;color:#111;padding:9px 6px;font-size:13px;white-space:nowrap}.tabs button.on{background:#4f46e5;color:#fff}
+.tabs{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto;padding-bottom:4px}
+.tabs button{flex:0 0 auto;background:#e5e7eb;color:#111;padding:9px 12px;font-size:13px;white-space:nowrap}.tabs button.on{background:var(--p);color:#fff}
 table{width:100%;border-collapse:collapse;font-size:14px}
-td,th{padding:7px;border-bottom:1px solid #e5e7eb;text-align:left}
+td,th{padding:7px;border-bottom:1px solid #e5e7eb;text-align:left;vertical-align:top}
 .small{font-size:12px;color:#6b7280}
 .center{text-align:center;padding:60px 16px}
 .avatar{border-radius:50%;object-fit:cover;background:#c7d2fe;color:#3730a3;font-weight:700;text-align:center;font-size:24px;flex-shrink:0;display:block}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .qimg{max-width:100%;border-radius:8px;margin:8px 0;display:block}
 .item{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #e5e7eb}
 .warn{background:#fef2f2;border:1px solid #fecaca}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600}
+.tag{display:inline-block;background:#eef2ff;color:#3730a3;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:600;margin-right:4px}
+.hero{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;border-radius:16px;padding:16px;margin-bottom:14px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.tile{border-radius:14px;padding:12px 14px;color:#fff;text-align:left;font-size:14px;font-weight:600;min-height:88px;display:flex;flex-direction:column;justify-content:space-between;width:100%}
+.tile .ic{font-size:26px}.tile small{opacity:.92;font-size:12px;font-weight:400}
+.chips{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;padding-bottom:4px}
+.chip{background:#e5e7eb;color:#111;border-radius:99px;padding:6px 12px;font-size:13px;white-space:nowrap;flex:0 0 auto}.chip.on{background:var(--p);color:#fff}
+.nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e5e7eb;display:flex;z-index:10}
+.nav button{flex:1;background:none;color:#6b7280;border-radius:0;padding:8px 2px;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.nav button span{font-size:20px}
+.nav button.on{color:var(--p);font-weight:700}
+.splash{position:fixed;inset:0;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:100;text-align:center;padding:24px;animation:fade .6s}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.toast{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:99px;font-size:13px;z-index:200}
+.stat{background:#fff;border-radius:12px;padding:12px;box-shadow:0 1px 3px #0002;text-align:left;color:#111;width:100%}
+.stat b{display:block;font-size:24px;color:var(--p)}
+.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.navgrid{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:8px 0}
+.navgrid button{padding:6px 0;font-size:12px;background:#e5e7eb;color:#111}.navgrid button.done{background:#c7d2fe}.navgrid button.cur{background:var(--p);color:#fff}
 label{font-size:12px;color:#6b7280}
-a{color:#4f46e5}
+a{color:var(--p)}
+.cardprint h1{font-size:18px;margin:0 0 4px}
+@media print{
+  body *{visibility:hidden}
+  #card,#card *{visibility:visible}
+  #card{position:absolute;left:0;top:0;width:100%;box-shadow:none!important}
+  .noprint{display:none!important}
+}
 </style>
 </head>
 <body>
@@ -59,6 +91,7 @@ const firebaseConfig = {
   appId: "1:700466407526:web:fac1c73fe625181b0925a7"
 };
 const TEACHER_EMAILS = ["rfallen154@gmail.com"]; // harus sama dengan di firestore.rules
+const TEACHER_NAME = "Pak Ray";
 const XP_PER_LEVEL = 100;
 const WARN_BELOW = 50; // kesiapan (%) di bawah angka ini ditandai "perlu perhatian"
 const ASPECTS = [["k3", "K3 (keselamatan kerja)"], ["prosedur", "Prosedur kerja"], ["hasil", "Hasil pekerjaan"], ["waktu", "Ketepatan waktu"]];
@@ -70,16 +103,34 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 const $ = document.getElementById("app");
+const $i = id => document.getElementById(id);
+const val = id => $i(id).value.trim();
+
+/* ---------- helper umum ---------- */
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
+const addDays = (s, k) => { const x = new Date(s + "T00:00:00"); x.setDate(x.getDate() + k); return new Date(x - x.getTimezoneOffset()*60000).toISOString().slice(0,10); };
 const fmtDate = s => s ? new Date(s + "T00:00:00").toLocaleDateString("id-ID", {day: "numeric", month: "long", year: "numeric"}) : "";
+const fmtShort = s => s ? new Date(s + "T00:00:00").toLocaleDateString("id-ID", {weekday: "short", day: "numeric", month: "short"}) : "";
 const daysTo = s => Math.round((new Date(s + "T00:00:00") - new Date(today() + "T00:00:00")) / 86400000);
 const tsOf = x => (x && x.seconds) || 0;
-let me = null, isTeacher = false, tab = "soal", sTab = "home", profUid = null, kompUid = null;
+const dateOfTs = t => { const d = new Date(t.seconds * 1000); return new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
+const jam = at => at && at.seconds ? new Date(at.seconds * 1000).toLocaleTimeString("id-ID", {hour: "2-digit", minute: "2-digit"}) : "";
+const greetingWord = () => { const h = new Date().getHours(); return h < 11 ? "Selamat pagi" : h < 15 ? "Selamat siang" : h < 18 ? "Selamat sore" : "Selamat malam"; };
+const avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null;
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const httpsOk = u => /^https:\/\//.test(u);
+const toast = m => { const t = document.createElement("div"); t.className = "toast"; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 2200); };
+
+const STATUS = {H: "Hadir", I: "Izin", S: "Sakit", A: "Alpa"};
+const PILL = {H: ["Hadir", "#dcfce7", "#166534"], I: ["Izin", "#dbeafe", "#1e40af"], S: ["Sakit", "#fef9c3", "#854d0e"], A: ["Alpa", "#fee2e2", "#991b1b"], N: ["Belum", "#e5e7eb", "#374151"],
+  menunggu: ["Menunggu", "#fef9c3", "#854d0e"], disetujui: ["Disetujui", "#dcfce7", "#166534"], revisi: ["Perlu revisi", "#fee2e2", "#991b1b"], ditolak: ["Ditolak", "#fee2e2", "#991b1b"],
+  terkirim: ["Terkirim", "#dbeafe", "#1e40af"], dinilai: ["Dinilai", "#dcfce7", "#166534"], belum: ["Belum dikerjakan", "#e5e7eb", "#374151"], telat: ["Terlambat", "#fee2e2", "#991b1b"]};
+const pill = k => { const p = PILL[k] || PILL.N; return `<span class="pill" style="background:${p[1]};color:${p[2]}">${p[0]}</span>`; };
 
 const avatar = (p, size = 64) => p.photo
   ? `<img class="avatar" style="width:${size}px;height:${size}px" src="${esc(p.photo)}" alt="">`
-  : `<div class="avatar" style="width:${size}px;height:${size}px;line-height:${size}px">${esc((p.name || "?")[0])}</div>`;
+  : `<div class="avatar" style="width:${size}px;height:${size}px;line-height:${size}px;font-size:${Math.round(size*0.4)}px">${esc((p.name || "?")[0])}</div>`;
 
 function resizeImage(file, max = 240) {
   return new Promise((res, rej) => {
@@ -95,8 +146,6 @@ function resizeImage(file, max = 240) {
     img.src = URL.createObjectURL(file);
   });
 }
-
-// untuk gambar soal: tidak dipotong, hanya dikecilkan
 function fitImage(file, max = 640) {
   return new Promise((res, rej) => {
     const img = new Image();
@@ -115,335 +164,796 @@ function fitImage(file, max = 640) {
     img.src = URL.createObjectURL(file);
   });
 }
-
-function downloadCsv(rows, name) {
-  const csv = "﻿" + rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\n");
+function downloadFile(text, name, mime) {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
+  a.href = URL.createObjectURL(new Blob([text], {type: mime}));
   a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
 }
+function downloadCsv(rows, name) {
+  downloadFile("﻿" + rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\n"), name, "text/csv;charset=utf-8");
+}
+const getPos = () => new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, {enableHighAccuracy: true, timeout: 20000, maximumAge: 0}));
+const distM = (a, b, c, d) => {
+  const R = 6371000, r = x => x * Math.PI / 180, dLa = r(c - a), dLo = r(d - b);
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(dLo / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+};
+const geoErr = e => e && e.code === 1 ? "Izin lokasi ditolak. Aktifkan izin lokasi untuk Chrome/aplikasi ini di pengaturan HP, lalu coba lagi."
+  : e && e.code === 2 ? "Lokasi tidak tersedia. Nyalakan GPS lalu coba lagi."
+  : e && e.code === 3 ? "Pencarian lokasi terlalu lama. Coba lagi di tempat terbuka."
+  : "Gagal: " + ((e && e.message) || e);
 
-const studentTabs = () => `<div class="tabs"><button data-st="home" class="${sTab==='home'?'on':''}">Beranda</button><button data-st="profil" class="${sTab==='profil'?'on':''}">Profil</button></div>`;
-const bindStudentTabs = () => document.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { sTab = b.dataset.st; studentView(); });
-
-function profileView(prof) {
-  let photo = prof.photo || "";
-  const complete = prof.nis && prof.kelas;
-  const f = (id, label, val, type = "text") => `<label>${label}</label><input id="${id}" type="${type}" value="${esc(val)}">`;
-  shell("Profil Saya", `${complete ? studentTabs() : '<div class="card small">Lengkapi biodata kamu dulu untuk mulai memakai aplikasi.</div>'}
-    <div class="card"><div style="display:flex;gap:14px;align-items:center;margin-bottom:12px"><div id="pv">${avatar({photo, name: prof.name}, 80)}</div>
-      <div><label>Foto profil</label><input id="pfile" type="file" accept="image/*"></div></div>
-      ${f("pname", "Nama lengkap", prof.name || me.displayName || "")}
-      <div class="row2"><div>${f("pnis", "NIS / No. absen", prof.nis || "")}</div><div>${f("pkelas", "Kelas", prof.kelas || "")}</div></div>
-      <div class="row2"><div>${f("pgender", "Jenis kelamin", prof.gender || "")}</div><div>${f("pbirth", "Tanggal lahir", prof.birth || "", "date")}</div></div>
-      ${f("php", "No. HP", prof.hp || "", "tel")}
-      <label>Alamat</label><textarea id="paddr" rows="2">${esc(prof.address || "")}</textarea>
-      ${f("pdream", "Cita-cita / hobi", prof.dream || "")}
-      <label>Email</label><input value="${esc(me.email)}" disabled>
-      <button id="psave">Simpan Profil</button></div>`);
-  bindStudentTabs();
-  document.getElementById("pfile").onchange = async e => {
-    const file = e.target.files[0]; if (!file) return;
-    try { photo = await resizeImage(file); document.getElementById("pv").innerHTML = avatar({photo, name: prof.name}, 80); }
-    catch { alert("Gambar tidak bisa dibaca."); }
-  };
-  document.getElementById("psave").onclick = async () => {
-    const v = id => document.getElementById(id).value.trim();
-    if (!v("pname") || !v("pnis") || !v("pkelas")) return alert("Nama, NIS, dan kelas wajib diisi.");
-    await updateDoc(doc(db, "users", me.uid), {name: v("pname"), nis: v("pnis"), kelas: v("pkelas"), gender: v("pgender"), birth: v("pbirth"), hp: v("php"), address: v("paddr"), dream: v("pdream"), photo});
-    sTab = "home"; studentView();
-  };
+/* ---------- state, cache data, aksi ---------- */
+let me = null, isTeacher = false;
+const S = {page: "home", tab: "home", topic: "Semua", kompUid: null, profUid: null, absDate: today(), assignId: null, cardUid: null, photo: null, sim: null, simTimer: null};
+const cache = {}, keyCache = {};
+const list = async q => (await getDocs(q)).docs.map(d => ({id: d.id, ...d.data()}));
+const ownQ = n => query(collection(db, n), where("uid", "==", me.uid));
+const SRC = {
+  users: () => collection(db, "users"), questions: () => collection(db, "questions"), units: () => collection(db, "units"),
+  announcements: () => collection(db, "announcements"), assignments: () => collection(db, "assignments"), schedule: () => collection(db, "schedule"),
+  keysAll: () => collection(db, "keys"), ujikom: () => collection(db, "ujikom"), notes: () => collection(db, "notes"),
+  submissions: () => isTeacher ? collection(db, "submissions") : ownQ("submissions"),
+  practice: () => isTeacher ? collection(db, "practice") : ownQ("practice"),
+  competency: () => isTeacher ? collection(db, "competency") : ownQ("competency"),
+  logbook: () => isTeacher ? collection(db, "logbook") : ownQ("logbook"),
+  leaves: () => isTeacher ? collection(db, "leaves") : ownQ("leaves"),
+  taskSubs: () => isTeacher ? collection(db, "taskSubs") : ownQ("taskSubs"),
+  simResults: () => isTeacher ? collection(db, "simResults") : ownQ("simResults"),
+  attendance: () => ownQ("attendance")
+};
+const load = async (n, force) => {
+  if (n === "ujikom" && !isTeacher) { if (force || !cache[n]) { try { const d = await getDoc(doc(db, "ujikom", me.uid)); cache[n] = d.exists() ? [{id: d.id, ...d.data()}] : []; } catch (e) { cache[n] = []; } } return cache[n]; }
+  if (force || !cache[n]) cache[n] = await list(SRC[n]()); return cache[n];
+};
+const loadAll = async (...ns) => { const r = await Promise.all(ns.map(n => load(n))); return Object.fromEntries(ns.map((n, i) => [n, r[i]])); };
+const inval = (...ns) => ns.forEach(n => delete cache[n]);
+const invalAtt = () => Object.keys(cache).filter(k => k.startsWith("att")).forEach(k => delete cache[k]);
+async function attMonth(ym) { const k = "att:" + ym; if (!cache[k]) cache[k] = await list(query(collection(db, "attendance"), where("date", ">=", ym + "-01"), where("date", "<=", ym + "-31"))); return cache[k]; }
+async function attOf(uid) { const k = "attU:" + uid; if (!cache[k]) cache[k] = await list(query(collection(db, "attendance"), where("uid", "==", uid))); return cache[k]; }
+async function getSet(id) { const k = "set:" + id; if (!(k in cache)) { const d = await getDoc(doc(db, "settings", id)); cache[k] = d.exists() ? d.data() : null; } return cache[k]; }
+async function ensureKeys(qids) {
+  const miss = [...new Set(qids)].filter(q => !(q in keyCache));
+  await Promise.all(miss.map(async q => { try { const k = await getDoc(doc(db, "keys", q)); if (k.exists()) keyCache[q] = k.data().answer; } catch (e) {} }));
+}
+async function teacherKeys() { (await load("keysAll")).forEach(k => keyCache[k.id] = k.answer); }
+async function ensureProfile() {
+  if (!cache.prof) { const d = await getDoc(doc(db, "users", me.uid)); cache.prof = {id: me.uid, ...(d.data() || {})}; }
+  return cache.prof;
 }
 
+const A = {}; // aksi: data-act="nama"
+const onErr = err => { console.error(err); alert("Gagal: " + ((err && err.message) || err)); };
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-act]"); if (!el || !A[el.dataset.act]) return;
+  e.preventDefault(); Promise.resolve().then(() => A[el.dataset.act](el, e)).catch(onErr);
+});
+document.addEventListener("change", e => {
+  const el = e.target.closest("[data-chg]"); if (!el || !A[el.dataset.chg]) return;
+  Promise.resolve().then(() => A[el.dataset.chg](el, e)).catch(onErr);
+});
+A.logout = () => signOut(auth);
+A.refresh = () => { Object.keys(cache).forEach(k => delete cache[k]); Object.keys(keyCache).forEach(k => delete keyCache[k]); render(); toast("Data dimuat ulang"); };
+
+function shell(title, body, nav = "") {
+  $.innerHTML = `<header><b>${title}</b><span style="display:flex;gap:6px;align-items:center"><button class="alt" data-act="refresh" title="Muat ulang data">⟳</button><button class="alt" data-act="logout">Keluar</button></span></header><main>${body}</main>${nav}`;
+}
+const loading = title => shell(title, `<div class="center">Memuat…</div>`);
+
+/* ---------- perhitungan bersama (murid & guru) ---------- */
+const harian = qs => qs.filter(q => (q.mode || "harian") === "harian");
+const visibleQ = qs => harian(qs).filter(q => q.date <= today());
+const xpFor = (uid, ds) => {
+  const qBy = Object.fromEntries(ds.questions.map(q => [q.id, q]));
+  return ds.submissions.filter(s => s.uid === uid && qBy[s.qid] && (qBy[s.qid].mode || "harian") === "harian" && keyCache[s.qid] === s.choice).reduce((a, s) => a + qBy[s.qid].xp, 0);
+};
+const totalXpOf = ds => visibleQ(ds.questions).reduce((a, q) => a + q.xp, 0);
+function topicStats(uid, ds) {
+  const r = {};
+  visibleQ(ds.questions).forEach(q => { const t = q.topic || "Umum"; r[t] = r[t] || {tot: 0, got: 0}; r[t].tot += q.xp; });
+  ds.submissions.filter(s => s.uid === uid).forEach(s => {
+    const q = ds.questions.find(x => x.id === s.qid);
+    if (q && (q.mode || "harian") === "harian" && keyCache[s.qid] === s.choice) { const t = q.topic || "Umum"; if (r[t]) r[t].got += q.xp; }
+  });
+  return r;
+}
+function streakOf(subs) {
+  const set = new Set(subs.filter(s => s.at && s.at.seconds).map(s => dateOfTs(s.at)));
+  let c = set.has(today()) ? today() : addDays(today(), -1), n = 0;
+  while (set.has(c)) { n++; c = addDays(c, -1); }
+  return n;
+}
+const badgesOf = c => {
+  const b = [];
+  if (c.streak >= 3) b.push(["🔥", "Streak 3 hari"]);
+  if (c.streak >= 7) b.push(["⚡", "Streak 7 hari"]);
+  if (c.xp >= 50) b.push(["⭐", "50 XP"]);
+  if (c.xp >= 200) b.push(["🏆", "200 XP"]);
+  if (c.hadir >= 10) b.push(["📅", "Rajin hadir"]);
+  if (c.kompTotal > 0 && c.kompDone === c.kompTotal) b.push(["✅", "Semua kompeten"]);
+  if (c.simBest >= 80) b.push(["🎯", "Simulasi 80+"]);
+  return b;
+};
+const attCounts = (att, prefix) => { const m = prefix ? att.filter(a => a.date.startsWith(prefix)) : att; const c = k => m.filter(a => a.status === k).length; return {H: c("H"), I: c("I"), S: c("S"), A: c("A")}; };
+const simScoreOf = r => { if (r.score != null) return r.score; if (!r.qids || !r.ans || !r.qids.every(q => q in keyCache)) return null; return Math.round(r.qids.filter((q, i) => keyCache[q] === r.ans[i]).length / r.qids.length * 100); };
+const simBestOf = rs => rs.reduce((m, r) => Math.max(m, simScoreOf(r) || 0), 0);
+const topicOptions = qs => [...new Set(qs.map(q => q.topic || "Umum"))].sort();
+
+/* ---------- kartu hasil (dipakai murid & guru) ---------- */
+function cardHtml(prof, ds, att) {
+  const uid = prof.id, xp = xpFor(uid, ds), tot = totalXpOf(ds), ready = tot ? Math.round(xp / tot * 100) : 0;
+  const prak = ds.practice.filter(p => p.uid === uid), comps = ds.competency.filter(c => c.uid === uid);
+  const tsk = ds.taskSubs.filter(t => t.uid === uid && t.score != null).map(t => t.score);
+  const simBest = simBestOf(ds.simResults.filter(r => r.uid === uid)), uj = (ds.ujikom || []).find(x => x.uid === uid || x.id === uid);
+  const ac = attCounts(att), done = ds.units.filter(u => comps.some(c => c.unitId === u.id && c.status === "K")).length;
+  return `<div class="card cardprint" id="card">
+    <h1>KARTU HASIL BELAJAR · TSM27</h1><div class="small">Dicetak ${fmtDate(today())}</div>
+    <table style="margin-top:10px">${[["Nama", prof.name], ["NIS / absen", prof.nis], ["Kelas", prof.kelas]].map(([k, v]) => `<tr><td class="small" style="width:35%">${k}</td><td><b>${esc(v) || "-"}</b></td></tr>`).join("")}</table>
+    <h3>Ringkasan</h3>
+    <table>${[["Kesiapan teori", ready + "% (" + xp + " dari " + tot + " XP)"], ["Level", Math.floor(xp / XP_PER_LEVEL) + 1],
+      ["Rata-rata nilai praktek", avg(prak.filter(p => p.score != null).map(p => p.score)) ?? "-"], ["Rata-rata nilai tugas", avg(tsk) ?? "-"],
+      ["Simulasi ujian terbaik", simBest || "-"], ["Kompetensi tuntas", done + " dari " + ds.units.length],
+      ["Kehadiran", `Hadir ${ac.H} · Izin ${ac.I} · Sakit ${ac.S} · Alpa ${ac.A}`]].map(([k, v]) => `<tr><td class="small" style="width:45%">${k}</td><td><b>${esc(v)}</b></td></tr>`).join("")}</table>
+    ${uj ? `<div style="margin:12px 0;padding:12px;border-radius:10px;text-align:center;border:2px solid ${uj.result === "lulus" ? "#16a34a" : "#dc2626"}"><div class="small">HASIL UJI KOMPETENSI${uj.published ? "" : " (belum diumumkan ke murid)"}</div>
+      <div style="font-size:26px;font-weight:800;color:${uj.result === "lulus" ? "#16a34a" : "#dc2626"}">${uj.result === "lulus" ? "KOMPETEN / LULUS" : "BELUM LULUS"}</div>
+      ${uj.score != null && uj.score !== "" ? `<div>Nilai akhir <b>${esc(uj.score)}</b></div>` : ""}${uj.date ? `<div class="small">${fmtDate(uj.date)}</div>` : ""}${uj.note ? `<div class="small">${esc(uj.note)}</div>` : ""}${uj.examiner ? `<div class="small">Penguji: ${esc(uj.examiner)}</div>` : ""}</div>` : ""}
+    <h3>Nilai praktek</h3>
+    <table>${prak.map(p => `<tr><td>${esc(p.title)}${p.rubric ? '<br><span class="small">' + ASPECTS.filter(([k]) => p.rubric[k] != null).map(([k, l]) => l.split(" (")[0] + " " + p.rubric[k]).join(" · ") + '</span>' : ''}</td><td><b>${p.score ?? "-"}</b></td></tr>`).join("") || '<tr><td class="small">Belum ada.</td></tr>'}</table>
+    <h3>Kompetensi</h3>
+    <table>${[...ds.units].sort((a, b) => (a.order || 0) - (b.order || 0)).map(u => { const c = comps.find(x => x.unitId === u.id); return `<tr><td>${esc(u.name)}</td><td><b>${c ? (c.status === "K" ? "Kompeten" : "Belum kompeten") : "Belum dinilai"}</b></td></tr>`; }).join("") || '<tr><td class="small">Belum ada unit.</td></tr>'}</table>
+    <p class="small" style="margin-top:14px">Dicetak dari aplikasi TSM27. Dokumen ini adalah ringkasan belajar dan bukan pengganti dokumen resmi sekolah atau dinas.</p>
+    <button class="noprint" data-act="print">Cetak / Simpan PDF</button></div>`;
+}
+A.print = () => window.print();
+
+/* ---------- login, sambutan, boot ---------- */
+function loginView() {
+  $.innerHTML = `<div class="center"><img src="icon-192.png" alt="" style="width:96px;height:96px;border-radius:22px"><h2>TSM27</h2><p>Masuk pakai akun Google kamu.</p>
+  <button id="login">Masuk dengan Google</button></div>`;
+  $i("login").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(e => alert(e.message));
+}
+function showSplash() {
+  try { if (sessionStorage.getItem("splash")) return; sessionStorage.setItem("splash", "1"); } catch (e) {}
+  const d = document.createElement("div"); d.className = "splash";
+  d.innerHTML = `<img src="icon-192.png" alt="" style="width:88px;height:88px;border-radius:20px;margin-bottom:18px"><div style="font-size:15px;opacity:.9">${greetingWord()}</div>
+    <div style="font-size:28px;font-weight:700;margin:6px 0">Selamat datang, ${esc(TEACHER_NAME)}</div><div style="font-size:13px;opacity:.8">TSM27 · Dashboard Guru</div>`;
+  d.onclick = () => d.remove(); document.body.appendChild(d); setTimeout(() => d.remove(), 2600);
+}
+async function render() {
+  if (!me) return loginView();
+  window.scrollTo(0, 0);
+  try { isTeacher ? await teacherRender() : await studentRender(); } catch (e) { onErr(e); }
+}
 onAuthStateChanged(auth, async user => {
-  if (!user) return loginView();
-  me = user;
-  isTeacher = TEACHER_EMAILS.includes(user.email);
+  if (!user) { me = null; return loginView(); }
+  me = user; isTeacher = TEACHER_EMAILS.includes(user.email);
+  Object.keys(cache).forEach(k => delete cache[k]);
   if (!isTeacher) {
     const ref = doc(db, "users", user.uid);
     if (!(await getDoc(ref)).exists())
       await setDoc(ref, {name: user.displayName || user.email, email: user.email, photo: user.photoURL || "", createdAt: serverTimestamp()});
-  }
-  isTeacher ? teacherView() : studentView();
+  } else showSplash();
+  render();
 });
 
-function loginView() {
-  $.innerHTML = `<div class="center"><img src="icon-192.png" alt="" style="width:96px;height:96px;border-radius:22px"><h2>TSM27</h2><p>Masuk pakai akun Google kamu.</p>
-  <button id="login">Masuk dengan Google</button></div>`;
-  document.getElementById("login").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(e => alert(e.message));
+/* =================== MURID =================== */
+const sNav = () => `<div class="nav">${[["home", "🏠", "Beranda"], ["soal", "📝", "Soal"], ["tugas", "📚", "Tugas"], ["absen", "📍", "Absen"], ["profil", "👤", "Profil"]]
+  .map(([k, i, l]) => `<button data-act="go" data-p="${k}" class="${S.page === k ? "on" : ""}"><span>${i}</span>${l}</button>`).join("")}</div>`;
+const backBtn = () => `<button class="alt" data-act="go" data-p="home" style="margin-bottom:10px">← Beranda</button>`;
+A.go = el => { S.page = el.dataset.p; window.scrollTo(0, 0); render(); };
+
+async function studentRender() {
+  loading("TSM27");
+  const prof = await ensureProfile();
+  if (!prof.nis || !prof.kelas) S.page = "profil";
+  const pages = {home: pHome, soal: pSoal, simulasi: pSim, praktek: pPraktek, tugas: pTugas, logbook: pLogbook, izin: pIzin, absen: pAbsen, jadwal: pJadwal, kompetensi: pKomp, profil: pProfil, kartu: pKartu};
+  const html = await (pages[S.page] || pHome)(prof);
+  shell(esc((prof.name || me.displayName || "Murid").split(" ")[0]), html, sNav());
 }
 
-const shell = (title, body) => {
-  $.innerHTML = `<header><b>${title}</b><span><span class="small" style="color:#e0e7ff">${esc(me.displayName||me.email)}</span> <button class="alt" id="out">Keluar</button></span></header><main>${body}</main>`;
-  document.getElementById("out").onclick = () => signOut(auth);
+const ring = (pct, label) => { const r = 26, c = 2 * Math.PI * r; return `<svg width="68" height="68" viewBox="0 0 68 68"><circle cx="34" cy="34" r="${r}" stroke="#ffffff55" stroke-width="7" fill="none"/><circle cx="34" cy="34" r="${r}" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="${(c * pct / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 34 34)"/><text x="34" y="39" text-anchor="middle" fill="#fff" font-size="16" font-weight="700">${label}</text></svg>`; };
+
+/* ---- Beranda ---- */
+async function pHome(prof) {
+  const ds = await loadAll("questions", "submissions", "units", "competency", "announcements", "assignments", "taskSubs", "schedule", "attendance", "simResults", "ujikom");
+  await ensureKeys([...ds.submissions.map(s => s.qid), ...ds.simResults.filter(r => r.score == null).flatMap(r => r.qids || [])]);
+  const exam = await getSet("exam");
+  const t = today(), xp = xpFor(me.uid, ds), tot = totalXpOf(ds), ready = tot ? Math.round(xp / tot * 100) : 0;
+  const level = Math.floor(xp / XP_PER_LEVEL) + 1, inLevel = xp % XP_PER_LEVEL, streak = streakOf(ds.submissions);
+  const kompDone = ds.units.filter(u => ds.competency.some(c => c.unitId === u.id && c.status === "K")).length;
+  const bd = badgesOf({streak, xp, hadir: attCounts(ds.attendance).H, kompDone, kompTotal: ds.units.length, simBest: simBestOf(ds.simResults)});
+  const attToday = ds.attendance.find(a => a.date === t);
+  const pendingTasks = ds.assignments.filter(a => !ds.taskSubs.some(s => s.aid === a.id)).length;
+  const nextEv = myEvents(ds.schedule)[0];
+  const simPool = ds.questions.filter(q => q.mode === "simulasi").length;
+  const unanswered = visibleQ(ds.questions).filter(q => !ds.submissions.some(s => s.qid === q.id)).length;
+  const tile = (page, ic, label, sub, g) => `<button class="tile" data-act="go" data-p="${page}" style="background:linear-gradient(135deg,${g})"><span class="ic">${ic}</span><span>${label}<br><small>${sub}</small></span></button>`;
+  const cd = exam && exam.date ? (() => { const d = daysTo(exam.date); return `<div class="card" style="background:#eef2ff;display:flex;justify-content:space-between;align-items:center"><div><b>${esc(exam.title || "Uji Kompetensi")}</b><div class="small">${fmtDate(exam.date)}</div></div><div style="font-size:24px;font-weight:700;color:#4f46e5;text-align:right">${d > 0 ? d + " hari" : d === 0 ? "Hari ini!" : "Selesai"}</div></div>`; })() : "";
+  const anns = [...ds.announcements].sort((a, b) => tsOf(b.createdAt) - tsOf(a.createdAt)).slice(0, 3);
+  return `<div class="hero"><div style="display:flex;gap:12px;align-items:center">${avatar(prof, 56)}<div><div style="opacity:.85;font-size:13px">${greetingWord()},</div>
+      <div style="font-size:20px;font-weight:700">${esc((prof.name || "").split(" ")[0])}</div><div style="font-size:12px;opacity:.85">${esc(prof.kelas)} · NIS ${esc(prof.nis)}</div></div></div>
+    <div style="display:flex;align-items:center;gap:14px;margin-top:14px">${ring(inLevel, level)}<div style="flex:1"><div style="font-weight:700">Level ${level} · ${xp} XP</div>
+      <div class="small" style="color:#e0e7ff">${XP_PER_LEVEL - inLevel} XP lagi ke level ${level + 1}</div>
+      <div style="margin-top:6px;font-size:13px">Kesiapan ujian <b>${ready}%</b></div><div class="bar" style="background:#ffffff40;height:10px"><div style="width:${ready}%;background:#fde68a"></div></div></div></div>
+    <div style="margin-top:12px;font-size:13px">🔥 Streak <b>${streak} hari</b> ${bd.map(b => `<span title="${b[1]}">${b[0]}</span>`).join(" ")}</div></div>
+    ${ds.ujikom[0] ? `<div class="card" style="text-align:center;border:2px solid ${ds.ujikom[0].result === "lulus" ? "#16a34a" : "#dc2626"}"><div class="small">Hasil Uji Kompetensi</div><div style="font-size:26px;font-weight:800;color:${ds.ujikom[0].result === "lulus" ? "#16a34a" : "#dc2626"}">${ds.ujikom[0].result === "lulus" ? "🎉 KOMPETEN / LULUS" : "BELUM LULUS"}</div>${ds.ujikom[0].note ? `<div class="small">${esc(ds.ujikom[0].note)}</div>` : ""}</div>` : ""}
+    ${cd}
+    <div class="tiles">
+      ${tile("absen", "📍", "Absen", attToday ? "Hari ini: " + PILL[attToday.status][0] : "Belum absen hari ini", "#0ea5e9,#2563eb")}
+      ${tile("soal", "📝", "Soal Harian", unanswered ? unanswered + " belum dijawab" : "Semua terjawab", "#8b5cf6,#6d28d9")}
+      ${tile("simulasi", "⏱", "Simulasi Ujian", simPool ? simPool + " soal tersedia" : "Belum ada soal", "#f59e0b,#d97706")}
+      ${tile("tugas", "📚", "Tugas", pendingTasks ? pendingTasks + " belum dikerjakan" : "Tidak ada tunggakan", "#10b981,#059669")}
+      ${tile("praktek", "🎬", "Video Praktek", "Kirim dan lihat nilai", "#ef4444,#dc2626")}
+      ${tile("logbook", "📒", "Logbook", "Catat kegiatan praktek", "#14b8a6,#0d9488")}
+      ${tile("kompetensi", "✅", "Kompetensi", kompDone + " dari " + ds.units.length + " tuntas", "#6366f1,#4338ca")}
+      ${tile("jadwal", "🗓", "Jadwal", nextEv ? esc(nextEv.title) + " · " + fmtShort(nextEv.date) : "Belum ada jadwal", "#ec4899,#be185d")}
+      ${tile("izin", "✉️", "Izin / Sakit", "Ajukan keterangan", "#64748b,#475569")}
+      ${tile("kartu", "🎓", "Kartu Hasil", "Ringkasan & cetak", "#f97316,#ea580c")}
+    </div>
+    ${anns.length ? `<h2>Pengumuman</h2>${anns.map(a => `<div class="card"><div class="small">${tsOf(a.createdAt) ? new Date(tsOf(a.createdAt) * 1000).toLocaleDateString("id-ID") : ""}</div>${esc(a.text)}</div>`).join("")}` : ""}`;
+}
+function myEvents(sched) {
+  const t = today();
+  return sched.filter(e => e.date >= t && (!e.uids || !e.uids.length || e.uids.includes(me.uid))).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
+}
+
+/* ---- Soal harian ---- */
+async function pSoal() {
+  const ds = await loadAll("questions", "submissions");
+  await ensureKeys(ds.submissions.map(s => s.qid));
+  const subBy = Object.fromEntries(ds.submissions.map(s => [s.qid, s]));
+  const vis = visibleQ(ds.questions), topics = topicOptions(vis);
+  if (S.topic !== "Semua" && !topics.includes(S.topic)) S.topic = "Semua";
+  const ts = topicStats(me.uid, ds);
+  const shown = vis.filter(q => S.topic === "Semua" || (q.topic || "Umum") === S.topic).sort((a, b) => b.date.localeCompare(a.date));
+  const cards = shown.map(q => {
+    const s = subBy[q.id], img = q.image ? `<img class="qimg" src="${esc(q.image)}" alt="">` : "";
+    const head = `<div class="small"><span class="tag">${esc(q.topic || "Umum")}</span>${q.date} · ${q.xp} XP</div><b>${esc(q.text)}</b>${img}`;
+    if (s) {
+      const right = keyCache[q.id] === s.choice;
+      return `<div class="card">${head}<p>Jawabanmu: ${esc(q.options[s.choice])}<br><span class="${right ? "ok" : "no"}">${right ? "Benar +" + q.xp + " XP" : "Salah. Jawaban benar: " + esc(q.options[keyCache[q.id]])}</span></p>
+        ${q.explain ? `<div class="small" style="background:#f9fafb;border-radius:8px;padding:8px"><b>Pembahasan:</b> ${esc(q.explain)}</div>` : ""}</div>`;
+    }
+    return `<div class="card">${head}${q.options.map((o, i) => `<button class="opt" data-act="ans" data-q="${q.id}" data-c="${i}">${esc(o)}</button>`).join("")}</div>`;
+  }).join("") || `<div class="card small">Belum ada soal.</div>`;
+  return `<h2>Soal Harian</h2>
+    <div class="chips">${["Semua", ...topics].map(t => `<button class="chip ${S.topic === t ? "on" : ""}" data-act="topic" data-t="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+    ${S.topic === "Semua" && topics.length > 1 ? `<div class="card"><b>Kesiapan per topik</b>${topics.map(t => { const x = ts[t] || {tot: 0, got: 0}, p = x.tot ? Math.round(x.got / x.tot * 100) : 0; return `<div style="margin-top:8px"><div class="item" style="border:0;padding:0"><span>${esc(t)}</span><b>${p}%</b></div><div class="bar" style="height:10px"><div style="width:${p}%;${p < 50 ? "background:linear-gradient(90deg,#f59e0b,#ef4444)" : ""}"></div></div></div>`; }).join("")}</div>` : ""}
+    ${cards}`;
+}
+A.topic = el => { S.topic = el.dataset.t; render(); };
+A.ans = async el => {
+  el.disabled = true;
+  await setDoc(doc(db, "submissions", me.uid + "_" + el.dataset.q), {uid: me.uid, qid: el.dataset.q, choice: +el.dataset.c, at: serverTimestamp()});
+  inval("submissions"); await ensureKeys([el.dataset.q]);
+  const y = window.scrollY; await render(); window.scrollTo(0, y);
 };
 
-/* ---------- data helpers ---------- */
-async function getKeys(subs) {
-  const keys = {};
-  await Promise.all([...new Set(subs.map(s => s.qid))].map(async qid => {
-    const k = await getDoc(doc(db, "keys", qid));
-    if (k.exists()) keys[qid] = k.data().answer;
-  }));
-  return keys;
+/* ---- Simulasi ujian ---- */
+async function pSim() {
+  const ds = await loadAll("questions", "simResults");
+  const pool = ds.questions.filter(q => q.mode === "simulasi");
+  if (S.sim && (S.sim.phase === "run" || S.sim.phase === "saving")) return simRun();
+  if (S.sim && S.sim.phase === "done") return simDone();
+  await ensureKeys(ds.simResults.filter(r => r.score == null).flatMap(r => r.qids || []));
+  const topics = topicOptions(pool), mine = [...ds.simResults].sort((a, b) => tsOf(b.at) - tsOf(a.at));
+  const best = simBestOf(mine);
+  const counts = [5, 10, 20, 30].filter(n => n < pool.length).concat([pool.length]).filter((v, i, a) => v > 0 && a.indexOf(v) === i);
+  return backBtn() + `<div class="card"><h2>Simulasi Ujian</h2>
+    ${pool.length ? `<p class="small">Soal diacak dari bank simulasi (${pool.length} soal). Ada batas waktu; hasilnya hanya untuk latihan dan tidak menambah XP.</p>
+      <label>Topik</label><select id="simtopic"><option>Semua</option>${topics.map(t => `<option>${esc(t)}</option>`).join("")}</select>
+      <label>Jumlah soal</label><select id="simn">${counts.map(n => `<option value="${n}">${n} soal</option>`).join("")}</select>
+      <label>Waktu (menit)</label><input id="simmin" type="number" min="1" max="180" value="${Math.max(1, Math.ceil(Math.min(10, pool.length) * 1.5))}">
+      <button data-act="simstart">Mulai Simulasi</button>` : `<p class="small">Belum ada soal simulasi. Guru belum menambahkannya.</p>`}</div>
+    <div class="card"><h2>Riwayat${best ? " · terbaik " + best : ""}</h2>${mine.slice(0, 8).map(r => `<div class="item"><span>${tsOf(r.at) ? new Date(tsOf(r.at) * 1000).toLocaleDateString("id-ID") : ""} · ${esc(r.topic)}<br><span class="small">${simScoreOf(r) == null ? "🔒 menunggu guru membuka kunci" : Math.round(simScoreOf(r) * r.total / 100) + "/" + r.total + " benar"}</span></span><b style="font-size:20px">${simScoreOf(r) ?? "…"}</b></div>`).join("") || '<span class="small">Belum ada.</span>'}</div>`;
 }
-const list = async q => (await getDocs(q)).docs.map(d => ({id: d.id, ...d.data()}));
+A.simstart = async () => {
+  const qs = await load("questions"), t = val("simtopic");
+  let pool = qs.filter(q => q.mode === "simulasi" && (t === "Semua" || (q.topic || "Umum") === t));
+  const n = Math.min(+val("simn") || 10, pool.length); if (!n) return alert("Tidak ada soal untuk topik ini.");
+  pool = shuffle(pool).slice(0, n);
+  const minutes = Math.max(1, +val("simmin") || Math.ceil(n * 1.5));
+  S.sim = {phase: "run", qs: pool, idx: 0, ans: {}, endAt: Date.now() + minutes * 60000, minutes, topic: t, startedAt: Date.now()};
+  clearInterval(S.simTimer); S.simTimer = setInterval(simTick, 1000); render();
+};
+function simTick() {
+  const s = S.sim; if (!s || s.phase !== "run") return clearInterval(S.simTimer);
+  const left = Math.max(0, Math.round((s.endAt - Date.now()) / 1000)), el = $i("simtime");
+  if (el) el.textContent = String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0");
+  if (left <= 0) finishSim(true);
+}
+function simRun() {
+  const s = S.sim, q = s.qs[s.idx], left = Math.max(0, Math.round((s.endAt - Date.now()) / 1000));
+  return `<div class="card" style="position:sticky;top:56px;z-index:4"><div class="item" style="border:0;padding:0"><b>Soal ${s.idx + 1} dari ${s.qs.length}</b><b id="simtime" style="color:#dc2626">${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}</b></div></div>
+    <div class="card"><span class="tag">${esc(q.topic || "Umum")}</span><br><b>${esc(q.text)}</b>${q.image ? `<img class="qimg" src="${esc(q.image)}" alt="">` : ""}
+      ${q.options.map((o, i) => `<button class="opt ${s.ans[s.idx] === i ? "sel" : ""}" data-act="simpick" data-i="${i}">${esc(o)}</button>`).join("")}
+      <div class="row2" style="margin-top:8px"><button class="alt" data-act="simgo" data-i="${s.idx - 1}" ${s.idx === 0 ? "disabled" : ""}>← Sebelumnya</button><button class="alt" data-act="simgo" data-i="${s.idx + 1}" ${s.idx === s.qs.length - 1 ? "disabled" : ""}>Berikutnya →</button></div></div>
+    <div class="card"><div class="small">Nomor soal (biru tua = terjawab)</div><div class="navgrid">${s.qs.map((x, i) => `<button class="${i === s.idx ? "cur" : s.ans[i] !== undefined ? "done" : ""}" data-act="simgo" data-i="${i}">${i + 1}</button>`).join("")}</div>
+      <button class="green" data-act="simfinish" style="width:100%">Selesai &amp; Kumpulkan</button></div>`;
+}
+A.simpick = el => { S.sim.ans[S.sim.idx] = +el.dataset.i; render(); };
+A.simgo = el => { S.sim.idx = Math.max(0, Math.min(S.sim.qs.length - 1, +el.dataset.i)); render(); };
+A.simfinish = () => { const n = S.sim.qs.length - Object.keys(S.sim.ans).length; if (!confirm(n ? n + " soal belum dijawab. Kumpulkan sekarang?" : "Kumpulkan jawaban?")) return; return finishSim(false); };
+async function finishSim(auto) {
+  const s = S.sim; if (!s || s.phase !== "run") return;
+  clearInterval(S.simTimer); s.phase = "saving";
+  const ids = s.qs.map(q => q.id); await ensureKeys(ids);
+  const open = ids.every(q => q in keyCache), total = s.qs.length;
+  const ans = s.qs.map((q, i) => s.ans[i] ?? -1);
+  const correct = open ? s.qs.filter((q, i) => ans[i] >= 0 && keyCache[q.id] === ans[i]).length : null, score = open ? Math.round(correct / total * 100) : null;
+  const usedSec = Math.min(s.minutes * 60, Math.round((Date.now() - s.startedAt) / 1000));
+  try { await addDoc(collection(db, "simResults"), {uid: me.uid, topic: s.topic, score, correct, total, minutes: s.minutes, usedSec, qids: ids, ans, at: serverTimestamp()}); inval("simResults"); } catch (e) { console.error(e); }
+  S.sim = {...s, phase: "done", correct, total, score, auto, open};
+  if (S.page === "simulasi") render();
+}
+function simDone() {
+  const s = S.sim;
+  if (!s.open) return `<div class="card" style="text-align:center"><div class="small">${s.auto ? "Waktu habis" : "Selesai"}</div><div style="font-size:44px">🔒</div><b>Jawabanmu sudah terkirim</b>
+    <p class="small">Nilai dan pembahasan akan tampil di Riwayat setelah guru membuka kunci simulasi.</p><button data-act="simreset">Menu simulasi</button></div>`;
+  return `<div class="card" style="text-align:center"><div class="small">${s.auto ? "Waktu habis" : "Selesai"}</div><div style="font-size:56px;font-weight:800;color:${s.score >= 70 ? "#16a34a" : "#dc2626"}">${s.score}</div>
+    <div>${s.correct} dari ${s.total} benar</div><div class="row2" style="margin-top:10px"><button data-act="simagain">Ulangi</button><button class="alt" data-act="simreset">Menu simulasi</button></div></div>
+    <h2>Pembahasan</h2>${s.qs.map((q, i) => { const mine = s.ans[i], ok = mine !== undefined && keyCache[q.id] === mine;
+      return `<div class="card"><span class="tag">${esc(q.topic || "Umum")}</span> <b>${i + 1}. ${esc(q.text)}</b>${q.image ? `<img class="qimg" src="${esc(q.image)}" alt="">` : ""}
+        <p>Jawabanmu: ${mine !== undefined ? esc(q.options[mine]) : "<i>kosong</i>"}<br><span class="${ok ? "ok" : "no"}">${ok ? "Benar" : "Jawaban benar: " + esc(q.options[keyCache[q.id]])}</span></p>
+        ${q.explain ? `<div class="small" style="background:#f9fafb;border-radius:8px;padding:8px"><b>Pembahasan:</b> ${esc(q.explain)}</div>` : ""}</div>`; }).join("")}`;
+}
+A.simreset = () => { S.sim = null; render(); };
+A.simagain = () => { S.sim = null; render(); };
 
-/* ---------- MURID ---------- */
-async function studentView() {
-  shell("Halo, " + esc(me.displayName || "Murid"), `<div class="center">Memuat…</div>`);
-  const prof = (await getDoc(doc(db, "users", me.uid))).data() || {};
-  if (!prof.nis || !prof.kelas) sTab = "profil";
-  if (sTab === "profil") return profileView(prof);
-  const [questions, subs, practice, units, comps, anns, examSnap] = await Promise.all([
-    list(collection(db, "questions")),
-    list(query(collection(db, "submissions"), where("uid", "==", me.uid))),
-    list(query(collection(db, "practice"), where("uid", "==", me.uid))),
-    list(collection(db, "units")),
-    list(query(collection(db, "competency"), where("uid", "==", me.uid))),
-    list(collection(db, "announcements")),
-    getDoc(doc(db, "settings", "exam"))
-  ]);
-  const exam = examSnap.exists() ? examSnap.data() : null;
-  const keys = await getKeys(subs);
-  const subBy = Object.fromEntries(subs.map(s => [s.qid, s]));
-  let xp = 0;
-  subs.forEach(s => { const q = questions.find(q => q.id === s.qid); if (q && keys[s.qid] === s.choice) xp += q.xp; });
-  const totalXp = questions.reduce((a, q) => a + q.xp, 0);
-  const ready = totalXp ? Math.round(xp / totalXp * 100) : 0;
-  const level = Math.floor(xp / XP_PER_LEVEL) + 1;
-  const inLevel = xp % XP_PER_LEVEL;
-  const t = today();
-  const visible = questions.filter(q => q.date <= t).sort((a, b) => b.date.localeCompare(a.date));
-
-  const qHtml = visible.map(q => {
-    const s = subBy[q.id];
-    const img = q.image ? `<img class="qimg" src="${esc(q.image)}" alt="">` : "";
-    if (s) {
-      const right = keys[q.id] === s.choice;
-      return `<div class="card"><div class="small">${q.date} · ${q.xp} XP</div><b>${esc(q.text)}</b>${img}
-      <p>Jawabanmu: ${esc(q.options[s.choice])}<br><span class="${right?'ok':'no'}">${right?'Benar +'+q.xp+' XP':'Salah. Jawaban benar: '+esc(q.options[keys[q.id]])}</span></p></div>`;
-    }
-    return `<div class="card"><div class="small">${q.date} · ${q.xp} XP</div><b>${esc(q.text)}</b>${img}
-    ${q.options.map((o, i) => `<button class="opt" data-q="${q.id}" data-c="${i}">${esc(o)}</button>`).join("")}</div>`;
-  }).join("") || `<div class="card small">Belum ada soal.</div>`;
-
-  const pHtml = practice.map(p => {
-    const rub = p.rubric ? ASPECTS.filter(([k]) => p.rubric[k] != null).map(([k, l]) =>
-      `<div class="small">${l}: <b>${p.rubric[k]}</b>${p.notes && p.notes[k] ? " – " + esc(p.notes[k]) : ""}</div>`).join("") : "";
-    return `<tr><td>${esc(p.title)}<br><a href="${esc(p.videoUrl)}" target="_blank" rel="noopener">Lihat video</a></td>
-    <td>${p.score == null ? '<span class="small">Belum dinilai</span>' : '<b>Nilai ' + p.score + '</b>'}${rub}${p.feedback ? '<div class="small">' + esc(p.feedback) + '</div>' : ''}</td></tr>`;
+/* ---- Video praktek ---- */
+async function pPraktek() {
+  const ds = await loadAll("practice");
+  const rows = [...ds.practice].sort((a, b) => tsOf(b.createdAt) - tsOf(a.createdAt)).map(p => {
+    const rub = p.rubric ? ASPECTS.filter(([k]) => p.rubric[k] != null).map(([k, l]) => `<div class="small">${l}: <b>${p.rubric[k]}</b>${p.notes && p.notes[k] ? " – " + esc(p.notes[k]) : ""}</div>`).join("") : "";
+    return `<div class="card"><b>${esc(p.title)}</b><br><a href="${esc(p.videoUrl)}" target="_blank" rel="noopener">Lihat video</a><div style="margin-top:6px">${p.score == null ? pill("menunggu") : '<b style="font-size:20px">Nilai ' + p.score + '</b>'}</div>${rub}${p.feedback ? '<div class="small">' + esc(p.feedback) + '</div>' : ''}</div>`;
   }).join("");
+  return backBtn() + `<div class="card"><h2>Kirim Video Praktek</h2><input id="ptitle" placeholder="Judul praktek"><input id="purl" placeholder="Link video (YouTube tidak publik / Google Drive, https://...)">
+    <button data-act="psend">Kirim Video</button></div>${rows || '<div class="card small">Belum ada kiriman.</div>'}`;
+}
+A.psend = async () => {
+  const title = val("ptitle"), url = val("purl");
+  if (!title || !httpsOk(url)) return alert("Isi judul dan link https:// yang valid.");
+  await addDoc(collection(db, "practice"), {uid: me.uid, name: me.displayName || me.email, title, videoUrl: url, score: null, feedback: "", createdAt: serverTimestamp()});
+  inval("practice"); toast("Video terkirim"); render();
+};
 
-  const countdown = exam && exam.date ? (() => {
-    const d = daysTo(exam.date);
-    return `<div class="card" style="background:#eef2ff"><b>${esc(exam.title || "Uji Kompetensi")}</b>
-      <div style="font-size:26px;font-weight:700;color:#4f46e5">${d > 0 ? d + " hari lagi" : d === 0 ? "Hari ini!" : "Sudah lewat"}</div>
-      <div class="small">${fmtDate(exam.date)}</div></div>`;
-  })() : "";
+/* ---- Tugas ---- */
+async function pTugas() {
+  const ds = await loadAll("assignments", "taskSubs");
+  const t = today();
+  const items = [...ds.assignments].sort((a, b) => (a.due || "9").localeCompare(b.due || "9")).map(a => {
+    const s = ds.taskSubs.find(x => x.aid === a.id), late = s && a.due && s.at && dateOfTs(s.at) > a.due;
+    const state = s ? (s.score != null ? "dinilai" : "terkirim") : (a.due && a.due < t ? "telat" : "belum");
+    return `<div class="card"><div class="item" style="border:0;padding:0"><b>${esc(a.title)}</b>${pill(state)}</div>
+      <div class="small">Tenggat ${a.due ? fmtDate(a.due) : "-"}${late ? " · dikirim terlambat" : ""}</div>${a.desc ? `<p>${esc(a.desc)}</p>` : ""}
+      ${s ? `<div class="small">Kiriman: <a href="${esc(s.link)}" target="_blank" rel="noopener">buka link</a>${s.note ? " · " + esc(s.note) : ""}</div>
+        ${s.score != null ? `<div style="margin-top:6px"><b style="font-size:20px">Nilai ${s.score}</b>${s.feedback ? `<div class="small">${esc(s.feedback)}</div>` : ""}</div>` : `<button class="alt" data-act="tdel" data-a="${a.id}" style="margin-top:6px">Batalkan kiriman</button>`}`
+      : `<input id="tl_${a.id}" placeholder="Link hasil tugas (https://...)"><input id="tn_${a.id}" placeholder="Catatan (opsional)"><button data-act="tsend" data-a="${a.id}">Kirim</button>`}</div>`;
+  }).join("");
+  return `<h2>Tugas</h2>${items || '<div class="card small">Belum ada tugas.</div>'}`;
+}
+A.tsend = async el => {
+  const id = el.dataset.a, link = val("tl_" + id);
+  if (!httpsOk(link)) return alert("Isi link https:// yang valid.");
+  await setDoc(doc(db, "taskSubs", me.uid + "_" + id), {uid: me.uid, aid: id, link, note: val("tn_" + id), score: null, feedback: "", at: serverTimestamp()});
+  inval("taskSubs"); toast("Tugas terkirim"); render();
+};
+A.tdel = async el => { if (!confirm("Batalkan kiriman ini?")) return; await deleteDoc(doc(db, "taskSubs", me.uid + "_" + el.dataset.a)); inval("taskSubs"); render(); };
 
-  const annHtml = [...anns].sort((a, b) => tsOf(b.createdAt) - tsOf(a.createdAt)).slice(0, 3).map(a =>
-    `<div class="card"><div class="small">${tsOf(a.createdAt) ? new Date(tsOf(a.createdAt) * 1000).toLocaleDateString("id-ID") : ""}</div>${esc(a.text)}</div>`).join("");
+/* ---- Logbook & portofolio ---- */
+async function pLogbook() {
+  const ds = await loadAll("logbook", "units");
+  const mine = [...ds.logbook].sort((a, b) => b.date.localeCompare(a.date)), ok = mine.filter(l => l.status === "disetujui");
+  const uname = id => (ds.units.find(u => u.id === id) || {}).name;
+  return backBtn() + `<div class="card"><h2>Logbook Praktek</h2><input id="lgdate" type="date" value="${today()}"><input id="lgtitle" placeholder="Kegiatan, mis. Ganti kampas rem">
+    <label>Terkait unit kompetensi (opsional)</label><select id="lgunit"><option value="">-</option>${[...ds.units].sort((a, b) => (a.order || 0) - (b.order || 0)).map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join("")}</select>
+    <textarea id="lgdesc" rows="3" placeholder="Apa yang dikerjakan, alat yang dipakai, hasilnya"></textarea><input id="lglink" placeholder="Link foto/bukti (opsional, https://...)">
+    <button data-act="lgsend">Kirim ke Guru</button></div>
+    <h2>Catatanku</h2>${mine.map(l => `<div class="card"><div class="item" style="border:0;padding:0"><b>${esc(l.title)}</b>${pill(l.status)}</div><div class="small">${fmtDate(l.date)}${l.unitId && uname(l.unitId) ? " · " + esc(uname(l.unitId)) : ""}</div>
+      <p>${esc(l.desc)}</p>${l.link ? `<a href="${esc(l.link)}" target="_blank" rel="noopener">Lihat bukti</a>` : ""}${l.note ? `<div class="small" style="margin-top:4px">Catatan guru: ${esc(l.note)}</div>` : ""}
+      ${l.status === "menunggu" ? `<div><button class="alt" data-act="lgdel" data-id="${l.id}" style="margin-top:6px">Hapus</button></div>` : ""}</div>`).join("") || '<div class="card small">Belum ada catatan.</div>'}
+    <h2>Portofolio (sudah disetujui: ${ok.length})</h2><div class="card">${ds.units.map(u => { const l = ok.filter(x => x.unitId === u.id); return l.length ? `<b>${esc(u.name)}</b>${l.map(x => `<div class="small">• ${fmtShort(x.date)} – ${esc(x.title)}</div>`).join("")}` : ""; }).join("") || '<span class="small">Belum ada bukti yang disetujui.</span>'}</div>`;
+}
+A.lgsend = async () => {
+  const title = val("lgtitle"), desc = val("lgdesc"), link = val("lglink");
+  if (!title || !desc) return alert("Isi kegiatan dan deskripsi.");
+  if (link && !httpsOk(link)) return alert("Link harus diawali https://");
+  await addDoc(collection(db, "logbook"), {uid: me.uid, date: val("lgdate") || today(), title, unitId: $i("lgunit").value, desc, link, status: "menunggu", note: "", at: serverTimestamp()});
+  inval("logbook"); toast("Terkirim ke guru"); render();
+};
+A.lgdel = async el => { if (!confirm("Hapus catatan ini?")) return; await deleteDoc(doc(db, "logbook", el.dataset.id)); inval("logbook"); render(); };
 
-  const compBy = Object.fromEntries(comps.map(c => [c.unitId, c]));
-  const done = units.filter(u => compBy[u.id] && compBy[u.id].status === "K").length;
-  const compHtml = units.length ? `<div class="card"><h2>Kompetensi (${done} dari ${units.length} tuntas)</h2>
-    <div class="bar" style="margin-bottom:6px"><div style="width:${Math.round(done / units.length * 100)}%"></div></div>
-    ${[...units].sort((a, b) => (a.order || 0) - (b.order || 0)).map(u => {
-      const c = compBy[u.id];
+/* ---- Izin / sakit ---- */
+async function pIzin() {
+  const ds = await loadAll("leaves");
+  return backBtn() + `<div class="card"><h2>Ajukan Izin / Sakit</h2><input id="lvdate" type="date" value="${today()}">
+    <select id="lvtype"><option value="I">Izin</option><option value="S">Sakit</option></select><textarea id="lvreason" rows="3" placeholder="Alasan"></textarea>
+    <input id="lvlink" placeholder="Link bukti, mis. foto surat (opsional, https://...)"><button data-act="lvsend">Kirim Pengajuan</button></div>
+    <h2>Pengajuanku</h2>${[...ds.leaves].sort((a, b) => b.date.localeCompare(a.date)).map(l => `<div class="card"><div class="item" style="border:0;padding:0"><b>${l.type === "S" ? "Sakit" : "Izin"} · ${fmtDate(l.date)}</b>${pill(l.status)}</div>
+      <p>${esc(l.reason)}</p>${l.status === "menunggu" ? `<button class="alt" data-act="lvdel" data-id="${l.id}">Batalkan</button>` : ""}</div>`).join("") || '<div class="card small">Belum ada pengajuan.</div>'}`;
+}
+A.lvsend = async () => {
+  const reason = val("lvreason"), link = val("lvlink");
+  if (!reason) return alert("Isi alasan.");
+  if (link && !httpsOk(link)) return alert("Link harus diawali https://");
+  await addDoc(collection(db, "leaves"), {uid: me.uid, date: val("lvdate") || today(), type: $i("lvtype").value, reason, link, status: "menunggu", at: serverTimestamp()});
+  inval("leaves"); toast("Pengajuan terkirim"); render();
+};
+A.lvdel = async el => { if (!confirm("Batalkan pengajuan ini?")) return; await deleteDoc(doc(db, "leaves", el.dataset.id)); inval("leaves"); render(); };
+
+/* ---- Absen GPS ---- */
+async function pAbsen() {
+  const ds = await loadAll("attendance"), school = await getSet("school"), t = today();
+  const rec = ds.attendance.find(a => a.date === t), c = attCounts(ds.attendance, t.slice(0, 7));
+  return `<h2>Absensi</h2><div class="card" style="text-align:center"><div style="font-size:44px">📍</div>
+    ${rec ? `<p style="font-size:18px;margin:6px 0">Hari ini: ${pill(rec.status)}</p><div class="small">${jam(rec.at)}${rec.method === "manual" ? " · dicatat guru" : ""}</div>`
+      : `<button id="absen" data-act="absen" style="font-size:16px;padding:12px 22px">Absen Sekarang</button><p class="small" id="absmsg">Nyalakan GPS dan pastikan kamu berada di area sekolah.</p>`}
+    ${school && school.lat != null ? "" : '<p class="small">Lokasi sekolah belum diatur oleh guru.</p>'}</div>
+    <div class="statgrid">${["H", "I", "S", "A"].map(k => `<div class="stat"><b>${c[k]}</b>${STATUS[k]} bulan ini</div>`).join("")}</div>
+    <div class="card"><h2>Riwayat</h2>${[...ds.attendance].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 14).map(a => `<div class="item"><span>${fmtShort(a.date)}</span><span>${pill(a.status)}</span></div>`).join("") || '<span class="small">Belum ada.</span>'}
+    <div style="margin-top:10px"><button class="alt" data-act="go" data-p="izin">Ajukan izin / sakit</button></div></div>`;
+}
+A.absen = async el => {
+  const school = await getSet("school"), msg = $i("absmsg"), t = today();
+  if (!school || school.lat == null) { msg.textContent = "Lokasi sekolah belum diatur oleh guru."; return; }
+  if (!navigator.geolocation) { msg.textContent = "Perangkat ini tidak mendukung lokasi."; return; }
+  el.disabled = true; msg.textContent = "Mencari lokasi…";
+  try {
+    const pos = await getPos(), d = Math.round(distM(pos.coords.latitude, pos.coords.longitude, school.lat, school.lng)), acc = Math.round(pos.coords.accuracy);
+    if (acc > 200) { msg.textContent = `Akurasi GPS rendah (±${acc} m). Coba di tempat terbuka lalu ulangi.`; el.disabled = false; return; }
+    if (d > (school.radius || 100)) { msg.textContent = `Kamu di luar area sekolah (±${d} m dari titik absen).`; el.disabled = false; return; }
+    await setDoc(doc(db, "attendance", me.uid + "_" + t), {uid: me.uid, date: t, status: "H", method: "gps", at: serverTimestamp()});
+    inval("attendance"); toast("Absen tercatat"); render();
+  } catch (e) { msg.textContent = geoErr(e); el.disabled = false; }
+};
+
+/* ---- Jadwal ---- */
+async function pJadwal() {
+  const ds = await loadAll("schedule"), ev = myEvents(ds.schedule);
+  const col = {ujikom: "#ef4444", pelajaran: "#4f46e5", lainnya: "#0d9488"};
+  return backBtn() + `<h2>Jadwal</h2>${ev.map(e => `<div class="card" style="border-left:5px solid ${col[e.type] || "#4f46e5"}"><div class="small">${fmtShort(e.date)}${e.time ? " · " + esc(e.time) : ""}${e.place ? " · " + esc(e.place) : ""}</div>
+    <b>${esc(e.title)}</b>${e.uids && e.uids.length ? ' <span class="tag">giliran khusus</span>' : ""}${e.note ? `<div class="small">${esc(e.note)}</div>` : ""}</div>`).join("") || '<div class="card small">Belum ada jadwal mendatang.</div>'}`;
+}
+
+/* ---- Kompetensi ---- */
+async function pKomp() {
+  const ds = await loadAll("units", "competency", "logbook");
+  const done = ds.units.filter(u => ds.competency.some(c => c.unitId === u.id && c.status === "K")).length;
+  return backBtn() + `<div class="card"><h2>Kompetensi (${done} dari ${ds.units.length} tuntas)</h2>
+    <div class="bar" style="margin-bottom:6px"><div style="width:${ds.units.length ? Math.round(done / ds.units.length * 100) : 0}%"></div></div>
+    ${[...ds.units].sort((a, b) => (a.order || 0) - (b.order || 0)).map(u => {
+      const c = ds.competency.find(x => x.unitId === u.id), n = ds.logbook.filter(l => l.unitId === u.id && l.status === "disetujui").length;
       const st = c ? (c.status === "K" ? '<span class="ok">Kompeten</span>' : '<span class="no">Belum kompeten</span>') : '<span class="small">Belum dinilai</span>';
-      return `<div class="item"><span>${esc(u.name)}${c && c.note ? '<br><span class="small">' + esc(c.note) + '</span>' : ''}</span><span style="text-align:right;white-space:nowrap">${st}</span></div>`;
-    }).join("")}</div>` : "";
-
-  shell("Halo, " + esc(prof.name || me.displayName || "Murid"), studentTabs() + countdown + (annHtml ? `<h2>Pengumuman</h2>${annHtml}` : "") + `
-  <div class="card"><div style="display:flex;gap:12px;align-items:center;margin-bottom:10px">${avatar(prof)}<div><b>${esc(prof.name || me.displayName)}</b><div class="small">${esc(prof.kelas || "")} · NIS ${esc(prof.nis || "")}</div></div></div>
-    <h2>Level ${level} · ${xp} XP</h2>
-    <div class="bar"><div style="width:${inLevel}%"></div></div>
-    <p class="small">${XP_PER_LEVEL - inLevel} XP lagi ke level berikutnya</p>
-    <b>Kesiapan: ${ready}%</b> <span class="small">(${xp} dari ${totalXp} XP yang tersedia)</span>
-    <div class="bar" style="margin-top:6px"><div style="width:${ready}%;background:linear-gradient(90deg,#f59e0b,#ef4444)"></div></div></div>
-  ${compHtml}
-  <h2>Soal Harian</h2>${qHtml}
-  <div class="card"><h2>Nilai Praktek</h2>
-    <input id="ptitle" placeholder="Judul praktek"><input id="purl" placeholder="Link video (YouTube tidak publik / Google Drive, https://...)">
-    <button id="psend">Kirim Video</button>
-    <table style="margin-top:10px">${pHtml || '<tr><td class="small">Belum ada kiriman.</td></tr>'}</table></div>`);
-
-  bindStudentTabs();
-  document.querySelectorAll(".opt").forEach(b => b.onclick = async () => {
-    b.disabled = true;
-    try {
-      await setDoc(doc(db, "submissions", me.uid + "_" + b.dataset.q), {uid: me.uid, qid: b.dataset.q, choice: +b.dataset.c, at: serverTimestamp()});
-      studentView();
-    } catch (e) { alert("Gagal: " + e.message); }
-  });
-  document.getElementById("psend").onclick = async () => {
-    const title = document.getElementById("ptitle").value.trim(), url = document.getElementById("purl").value.trim();
-    if (!title || !/^https:\/\//.test(url)) return alert("Isi judul dan link https:// yang valid.");
-    await addDoc(collection(db, "practice"), {uid: me.uid, name: me.displayName || me.email, title, videoUrl: url, score: null, feedback: "", createdAt: serverTimestamp()});
-    studentView();
-  };
+      return `<div class="item"><span>${esc(u.name)}${n ? `<br><span class="small">${n} bukti logbook disetujui</span>` : ""}${c && c.note ? `<br><span class="small">${esc(c.note)}</span>` : ""}</span><span style="text-align:right;white-space:nowrap">${st}</span></div>`;
+    }).join("") || '<span class="small">Belum ada unit kompetensi.</span>'}</div>`;
 }
 
-/* ---------- GURU ---------- */
-const TAB_LABEL = {soal: "Soal", praktek: "Praktek", kompetensi: "Kompetensi", info: "Info", rekap: "Rekap"};
-
-async function teacherView() {
-  shell("Dashboard Guru", `<div class="center">Memuat…</div>`);
-  const [users, questions, subs, practice, units, comps, anns, examSnap] = await Promise.all([
-    list(collection(db, "users")), list(collection(db, "questions")),
-    list(collection(db, "submissions")), list(collection(db, "practice")),
-    list(collection(db, "units")), list(collection(db, "competency")),
-    list(collection(db, "announcements")), getDoc(doc(db, "settings", "exam"))
-  ]);
-  const exam = examSnap.exists() ? examSnap.data() : null;
-  const keys = await getKeys(subs);
-  const qBy = Object.fromEntries(questions.map(q => [q.id, q]));
-  const xpOf = uid => subs.filter(s => s.uid === uid && qBy[s.qid] && keys[s.qid] === s.choice).reduce((a, s) => a + qBy[s.qid].xp, 0);
-  const totalXp = questions.reduce((a, q) => a + q.xp, 0);
-  const sortedUnits = [...units].sort((a, b) => (a.order || 0) - (b.order || 0));
-  const compOf = (uid, unitId) => comps.find(c => c.uid === uid && c.unitId === unitId);
-  const stats = users.map(u => {
-    const x = xpOf(u.id), r = totalXp ? Math.round(x / totalXp * 100) : 0;
-    const pr = practice.filter(p => p.uid === u.id && p.score != null).map(p => p.score);
-    const avg = pr.length ? Math.round(pr.reduce((a, b) => a + b, 0) / pr.length) : null;
-    const k = comps.filter(c => c.uid === u.id && c.status === "K" && units.some(un => un.id === c.unitId)).length;
-    return {u, x, ready: r, avg, k};
-  });
-
-  let body = `<div class="tabs">${Object.keys(TAB_LABEL).map(x => `<button data-tab="${x}" class="${tab===x?'on':''}">${TAB_LABEL[x]}</button>`).join("")}</div>`;
-
-  if (tab === "soal") {
-    body += `<div class="card"><h2>Buat Soal Harian</h2>
-      <input id="qtext" placeholder="Pertanyaan">
-      <label>Gambar soal (opsional)</label><input id="qimg" type="file" accept="image/*">
-      <input class="qo" placeholder="Pilihan A"><input class="qo" placeholder="Pilihan B"><input class="qo" placeholder="Pilihan C"><input class="qo" placeholder="Pilihan D">
-      <select id="qans"><option value="0">Jawaban benar: A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select>
-      <input id="qxp" type="number" value="10" min="1" placeholder="XP"><input id="qdate" type="date" value="${today()}">
-      <button id="qadd">Simpan Soal</button></div>
-      <div class="card"><h2>Daftar Soal (${questions.length})</h2><table>${[...questions].sort((a,b)=>b.date.localeCompare(a.date)).map(q =>
-      `<tr><td>${q.date}<br><b>${esc(q.text)}</b>${q.image ? '<br><span class="small">[ada gambar]</span>' : ''}<br><span class="small">Benar: ${esc(q.options[keys[q.id]] ?? '?')} · ${q.xp} XP</span></td><td><button class="red" data-del="${q.id}">Hapus</button></td></tr>`).join("")}</table></div>`;
-  }
-
-  if (tab === "praktek") {
-    body += [...practice].sort((a, b) => tsOf(b.createdAt) - tsOf(a.createdAt)).map(p => `<div class="card">
-      <b>${esc(p.name)}</b> · ${esc(p.title)}<br><a href="${esc(p.videoUrl)}" target="_blank" rel="noopener">Buka video</a>
-      ${ASPECTS.map(([k, l]) => `<label>${l} (0-100)</label><div class="row2"><input id="r_${p.id}_${k}" type="number" min="0" max="100" value="${p.rubric && p.rubric[k] != null ? p.rubric[k] : ''}"><input id="n_${p.id}_${k}" placeholder="Catatan" value="${esc(p.notes && p.notes[k])}"></div>`).join("")}
-      <label>Catatan umum</label><input id="f_${p.id}" value="${esc(p.feedback)}">
-      <div class="small" style="margin-bottom:8px">Nilai akhir = rata-rata aspek yang diisi.${p.score != null ? ' Sekarang: <b>' + p.score + '</b>' : ''}</div>
-      <button data-score="${p.id}">Simpan Nilai</button></div>`).join("") || `<div class="card small">Belum ada video.</div>`;
-  }
-
-  if (tab === "kompetensi") {
-    body += `<div class="card"><h2>Unit Kompetensi (${units.length})</h2>
-      <input id="uname" placeholder="Nama unit, mis. Overhaul sistem rem"><button id="uadd">Tambah Unit</button>
-      <table style="margin-top:8px">${sortedUnits.map(u => `<tr><td>${esc(u.name)}</td><td><button class="red" data-udel="${u.id}">Hapus</button></td></tr>`).join("")}</table></div>
-      <div class="card"><h2>Penilaian per Murid</h2>
-      <select id="kstu"><option value="">Pilih murid…</option>${users.map(u => `<option value="${u.id}" ${u.id===kompUid?'selected':''}>${esc(u.name)}</option>`).join("")}</select>
-      ${users.some(u => u.id === kompUid) ? (sortedUnits.map(u => {
-        const c = compOf(kompUid, u.id);
-        const st = c ? (c.status === "K" ? '<span class="ok">Kompeten</span>' : '<span class="no">Belum kompeten</span>') : '<span class="small">Belum dinilai</span>';
-        return `<div style="padding:8px 0;border-bottom:1px solid #e5e7eb"><b>${esc(u.name)}</b> · ${st}
-          <input id="kn_${u.id}" placeholder="Catatan (opsional)" value="${esc(c && c.note)}">
-          <div class="row2"><button class="green" data-k="K" data-u="${u.id}">Kompeten</button><button class="red" data-k="BK" data-u="${u.id}">Belum</button></div></div>`;
-      }).join("") || '<p class="small">Tambah unit kompetensi dulu.</p>') : ''}</div>`;
-  }
-
-  if (tab === "info") {
-    body += `<div class="card"><h2>Hitung Mundur Ujian</h2>
-      <input id="etitle" placeholder="Nama ujian" value="${esc((exam && exam.title) || 'Uji Kompetensi')}">
-      <input id="edate" type="date" value="${esc(exam && exam.date)}"><button id="esave">Simpan</button></div>
-      <div class="card"><h2>Pengumuman</h2><textarea id="atext" rows="3" placeholder="Tulis pengumuman untuk murid…"></textarea><button id="aadd">Kirim Pengumuman</button></div>
-      ${[...anns].sort((a, b) => tsOf(b.createdAt) - tsOf(a.createdAt)).map(a => `<div class="card"><div class="small">${tsOf(a.createdAt) ? new Date(tsOf(a.createdAt) * 1000).toLocaleDateString("id-ID") : ""}</div>${esc(a.text)}<div style="margin-top:8px"><button class="red" data-adel="${a.id}">Hapus</button></div></div>`).join("")}`;
-  }
-
-  if (tab === "rekap") {
-    const low = stats.filter(s => s.ready < WARN_BELOW);
-    body += `<div class="card ${low.length ? 'warn' : ''}"><h2>Perlu perhatian (kesiapan di bawah ${WARN_BELOW}%)</h2>
-      ${low.length ? low.map(s => `<div class="item"><span>${esc(s.u.name)} <span class="small">${esc(s.u.kelas || "")}</span></span><b>${s.ready}%</b></div>`).join("") : '<span class="small">Semua murid di atas batas.</span>'}</div>`;
-    const sel = users.find(u => u.id === profUid);
-    if (sel) {
-      const st = stats.find(s => s.u.id === sel.id);
-      body += `<div class="card"><div style="display:flex;gap:14px;align-items:center">${avatar(sel, 80)}<div><h2 style="margin:0">${esc(sel.name)}</h2><span class="small">${esc(sel.email)}</span></div></div>
-      <p style="margin-bottom:4px"><b>Kesiapan ${st.ready}%</b></p><div class="bar"><div style="width:${st.ready}%;background:linear-gradient(90deg,#f59e0b,#ef4444)"></div></div>
-      <p style="margin-bottom:4px"><b>Kompetensi ${st.k} dari ${units.length}</b></p><div class="bar"><div style="width:${units.length ? Math.round(st.k / units.length * 100) : 0}%"></div></div>
-      <p style="margin-bottom:4px"><b>Rata-rata praktek ${st.avg ?? "-"}</b></p><div class="bar"><div style="width:${st.avg || 0}%;background:#4f46e5"></div></div>
-      <table style="margin-top:10px">${[["NIS / absen", sel.nis], ["Kelas", sel.kelas], ["Jenis kelamin", sel.gender], ["Tanggal lahir", sel.birth], ["No. HP", sel.hp], ["Alamat", sel.address], ["Cita-cita / hobi", sel.dream]].map(([k, v]) => `<tr><td class="small">${k}</td><td>${esc(v) || "-"}</td></tr>`).join("")}</table>
-      <button class="alt" data-prof="">Tutup</button></div>`;
-    }
-    body += `<div class="card"><h2>Rekap (${users.length} murid)</h2><button id="csv" class="green" style="margin-bottom:10px">Unduh Excel (CSV)</button>
-      <table><tr><th></th><th>Nama</th><th>XP</th><th>Siap</th><th>Praktek</th><th>Komp.</th></tr>${stats.map(s =>
-      `<tr><td>${avatar(s.u, 32)}</td><td><a href="#" data-prof="${s.u.id}">${esc(s.u.name)}</a><br><span class="small">${esc(s.u.kelas || "")}</span></td><td>${s.x}</td><td>${s.ready}%</td><td>${s.avg ?? "-"}</td><td>${s.k}/${units.length}</td></tr>`).join("")}</table></div>`;
-  }
-  shell("Dashboard Guru", body);
-
-  const $id = id => document.getElementById(id);
-  document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; teacherView(); });
-  document.querySelectorAll("[data-prof]").forEach(b => b.onclick = e => { e.preventDefault(); profUid = b.dataset.prof || null; teacherView(); });
-
-  if ($id("qadd")) $id("qadd").onclick = async () => {
-    const text = $id("qtext").value.trim();
-    const options = [...document.querySelectorAll(".qo")].map(i => i.value.trim());
-    if (!text || options.some(o => !o)) return alert("Lengkapi pertanyaan dan 4 pilihan.");
-    const data = {text, options, xp: +$id("qxp").value || 10, date: $id("qdate").value, createdAt: serverTimestamp()};
-    const file = $id("qimg").files[0];
-    if (file) { try { data.image = await fitImage(file); } catch { return alert("Gambar tidak bisa dibaca."); } }
-    const ref = await addDoc(collection(db, "questions"), data);
-    await setDoc(doc(db, "keys", ref.id), {answer: +$id("qans").value});
-    teacherView();
-  };
-  document.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
-    if (!confirm("Hapus soal ini?")) return;
-    await deleteDoc(doc(db, "questions", b.dataset.del)); teacherView();
-  });
-  document.querySelectorAll("[data-score]").forEach(b => b.onclick = async () => {
-    const id = b.dataset.score, rubric = {}, notes = {}, vals = [];
-    ASPECTS.forEach(([k]) => {
-      const v = $id(`r_${id}_${k}`).value;
-      if (v !== "") { const n = Math.max(0, Math.min(100, +v)); rubric[k] = n; vals.push(n); }
-      const t = $id(`n_${id}_${k}`).value.trim(); if (t) notes[k] = t;
-    });
-    const score = vals.length ? Math.round(vals.reduce((a, c) => a + c, 0) / vals.length) : null;
-    await updateDoc(doc(db, "practice", id), {rubric, notes, score, feedback: $id("f_" + id).value});
-    b.textContent = "Tersimpan ✓";
-  });
-
-  if ($id("uadd")) $id("uadd").onclick = async () => {
-    const name = $id("uname").value.trim(); if (!name) return;
-    await addDoc(collection(db, "units"), {name, order: Date.now()}); teacherView();
-  };
-  document.querySelectorAll("[data-udel]").forEach(b => b.onclick = async () => {
-    if (!confirm("Hapus unit ini?")) return;
-    await deleteDoc(doc(db, "units", b.dataset.udel)); teacherView();
-  });
-  if ($id("kstu")) $id("kstu").onchange = e => { kompUid = e.target.value || null; teacherView(); };
-  document.querySelectorAll("[data-k]").forEach(b => b.onclick = async () => {
-    const unitId = b.dataset.u, noteEl = $id("kn_" + unitId);
-    await setDoc(doc(db, "competency", kompUid + "_" + unitId), {uid: kompUid, unitId, status: b.dataset.k, note: noteEl ? noteEl.value.trim() : "", at: serverTimestamp()});
-    teacherView();
-  });
-
-  if ($id("esave")) $id("esave").onclick = async () => {
-    if (!$id("edate").value) return alert("Pilih tanggal ujian.");
-    await setDoc(doc(db, "settings", "exam"), {title: $id("etitle").value.trim() || "Uji Kompetensi", date: $id("edate").value});
-    teacherView();
-  };
-  if ($id("aadd")) $id("aadd").onclick = async () => {
-    const text = $id("atext").value.trim(); if (!text) return;
-    await addDoc(collection(db, "announcements"), {text, createdAt: serverTimestamp()}); teacherView();
-  };
-  document.querySelectorAll("[data-adel]").forEach(b => b.onclick = async () => {
-    if (!confirm("Hapus pengumuman ini?")) return;
-    await deleteDoc(doc(db, "announcements", b.dataset.adel)); teacherView();
-  });
-
-  if ($id("csv")) $id("csv").onclick = () => {
-    const rows = [["Nama", "Kelas", "NIS", "No. HP", "XP", "Kesiapan (%)", "Rata-rata praktek", "Kompeten", "Total unit"]];
-    stats.forEach(s => rows.push([s.u.name, s.u.kelas, s.u.nis, s.u.hp, s.x, s.ready, s.avg ?? "", s.k, units.length]));
-    downloadCsv(rows, "rekap-tsm27-" + today() + ".csv");
-  };
+/* ---- Profil & kartu ---- */
+async function pProfil(prof) {
+  if (S.photo === null) S.photo = prof.photo || "";
+  const complete = prof.nis && prof.kelas, f = (id, label, v, type = "text") => `<label>${label}</label><input id="${id}" type="${type}" value="${esc(v)}">`;
+  return `${complete ? "" : '<div class="card small">Lengkapi biodata kamu dulu untuk mulai memakai aplikasi.</div>'}
+    <div class="card"><div style="display:flex;gap:14px;align-items:center;margin-bottom:12px"><div id="pv">${avatar({photo: S.photo, name: prof.name}, 80)}</div>
+      <div style="flex:1"><label>Foto profil</label><input id="pfile" type="file" accept="image/*" data-chg="pphoto"></div></div>
+      ${f("pname", "Nama lengkap", prof.name || me.displayName || "")}
+      <div class="row2"><div>${f("pnis", "NIS / No. absen", prof.nis || "")}</div><div>${f("pkelas", "Kelas", prof.kelas || "")}</div></div>
+      <div class="row2"><div>${f("pgender", "Jenis kelamin", prof.gender || "")}</div><div>${f("pbirth", "Tanggal lahir", prof.birth || "", "date")}</div></div>
+      ${f("php", "No. HP", prof.hp || "", "tel")}<label>Alamat</label><textarea id="paddr" rows="2">${esc(prof.address || "")}</textarea>
+      ${f("pdream", "Cita-cita / hobi", prof.dream || "")}<label>Email</label><input value="${esc(me.email)}" disabled>
+      <button data-act="psave">Simpan Profil</button></div>
+    ${complete ? `<button class="alt" data-act="go" data-p="kartu" style="width:100%;margin-bottom:10px">🎓 Kartu Hasil (cetak / PDF)</button>` : ""}`;
 }
+A.pphoto = async el => {
+  const file = el.files[0]; if (!file) return;
+  try { S.photo = await resizeImage(file); $i("pv").innerHTML = avatar({photo: S.photo, name: val("pname")}, 80); } catch { alert("Gambar tidak bisa dibaca."); }
+};
+A.psave = async () => {
+  if (!val("pname") || !val("pnis") || !val("pkelas")) return alert("Nama, NIS, dan kelas wajib diisi.");
+  await updateDoc(doc(db, "users", me.uid), {name: val("pname"), nis: val("pnis"), kelas: val("pkelas"), gender: val("pgender"), birth: val("pbirth"), hp: val("php"), address: val("paddr"), dream: val("pdream"), photo: S.photo || ""});
+  delete cache.prof; S.photo = null; S.page = "home"; toast("Profil tersimpan"); render();
+};
+async function pKartu(prof) {
+  const ds = await loadAll("questions", "submissions", "practice", "competency", "units", "taskSubs", "assignments", "simResults", "attendance", "ujikom");
+  await ensureKeys([...ds.submissions.map(s => s.qid), ...ds.simResults.filter(r => r.score == null).flatMap(r => r.qids || [])]);
+  return `<div class="noprint">${backBtn()}</div>` + cardHtml(prof, ds, ds.attendance);
+}
+
+/* =================== GURU =================== */
+const TABS = [["home", "🏠 Beranda"], ["rekap", "📊 Rekap"], ["absensi", "📍 Absensi"], ["soal", "📝 Soal"], ["praktek", "🎬 Praktek"], ["tugas", "📚 Tugas"], ["logbook", "📒 Logbook"], ["kompetensi", "✅ Kompetensi"], ["ujikom", "🎓 Ujikom"], ["jadwal", "🗓 Jadwal"], ["info", "📢 Info & Backup"]];
+async function teacherRender() {
+  loading("TSM27 · Guru");
+  if (S.tab === "rekap" && S.profUid) S.tab = "detail";
+  const tabs = {home: tHome, rekap: tRekap, detail: tDetail, absensi: tAbsensi, soal: tSoal, praktek: tPraktek, tugas: tTugas, logbook: tLogbook, kompetensi: tKomp, ujikom: tUjikom, jadwal: tJadwal, info: tInfo};
+  const html = await tabs[S.tab || "home"]();
+  shell("TSM27 · Guru", `<div class="tabs noprint">${TABS.map(([k, l]) => `<button data-act="tab" data-t="${k}" class="${(S.tab === k || (S.tab === "detail" && k === "rekap")) ? "on" : ""}">${l}</button>`).join("")}</div>${html}`);
+}
+A.tab = el => { S.tab = el.dataset.t; S.profUid = null; render(); };
+const studentsOf = ds => [...ds.users].filter(u => !TEACHER_EMAILS.includes(u.email)).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+const nameMap = ds => Object.fromEntries(ds.users.map(u => [u.id, u.name || u.email]));
+const empty = t => `<div class="card small">${t}</div>`;
+const pending = (...n) => n.forEach(inval);
+
+/* ---- Beranda ---- */
+async function tHome() {
+  const ds = await loadAll("users", "questions", "submissions", "practice", "logbook", "leaves", "taskSubs", "simResults");
+  await teacherKeys();
+  const att = await attMonth(today().slice(0, 7)), exam = await getSet("exam");
+  const studs = studentsOf(ds), t = today(), todayAtt = att.filter(a => a.date === t);
+  const nPrak = ds.practice.filter(p => p.score == null).length, nLog = ds.logbook.filter(l => l.status === "menunggu").length;
+  const nLv = ds.leaves.filter(l => l.status === "menunggu").length, nTask = ds.taskSubs.filter(s => s.score == null).length;
+  const tot = totalXpOf(ds);
+  const low = studs.filter(s => tot && Math.round(xpFor(s.id, ds) / tot * 100) < WARN_BELOW);
+  const stat = (n, label, tab) => `<button class="stat" data-act="tab" data-t="${tab}"><b>${n}</b>${label}</button>`;
+  return `<div class="hero"><div style="font-size:14px;opacity:.9">${greetingWord()}</div><div style="font-size:24px;font-weight:700">Selamat datang, ${esc(TEACHER_NAME)} 👋</div>
+      <div style="font-size:13px;opacity:.9;margin-top:4px">${fmtDate(t)} · ${studs.length} murid terdaftar${exam && exam.date ? " · " + esc(exam.title || "Ujikom") + " " + (daysTo(exam.date) >= 0 ? daysTo(exam.date) + " hari lagi" : "selesai") : ""}</div></div>
+    <h2>Perlu tindakan</h2>
+    <div class="statgrid">${stat(nLv, "izin/sakit menunggu", "absensi")}${stat(nPrak, "video praktek belum dinilai", "praktek")}${stat(nTask, "tugas belum dinilai", "tugas")}${stat(nLog, "logbook menunggu", "logbook")}</div>
+    <div class="card"><h2>Absensi hari ini</h2><div class="statgrid" style="margin:0">${["H", "I", "S"].map(k => `<div class="stat" style="box-shadow:none;background:#f9fafb"><b>${todayAtt.filter(a => a.status === k).length}</b>${STATUS[k]}</div>`).join("")}<div class="stat" style="box-shadow:none;background:#f9fafb"><b>${Math.max(0, studs.length - todayAtt.length)}</b>Belum absen</div></div></div>
+    <div class="card ${low.length ? "warn" : ""}"><h2>Perlu perhatian (kesiapan di bawah ${WARN_BELOW}%)</h2>${low.map(s => `<div class="item"><span>${esc(s.name)}</span><button class="alt" data-act="detail" data-u="${s.id}">Lihat</button></div>`).join("") || '<span class="small">Tidak ada.</span>'}</div>`;
+}
+
+/* ---- Rekap & detail ---- */
+async function tRekap() {
+  const ds = await loadAll("users", "questions", "submissions", "practice", "competency", "units", "taskSubs", "simResults");
+  await teacherKeys();
+  const att = await attMonth(today().slice(0, 7)), studs = studentsOf(ds), tot = totalXpOf(ds);
+  const rows = studs.map(s => {
+    const xp = xpFor(s.id, ds), ready = tot ? Math.round(xp / tot * 100) : 0, ac = attCounts(att.filter(a => a.uid === s.id));
+    return {s, xp, ready, prak: avg(ds.practice.filter(p => p.uid === s.id && p.score != null).map(p => p.score)), tugas: avg(ds.taskSubs.filter(x => x.uid === s.id && x.score != null).map(x => x.score)),
+      sim: simBestOf(ds.simResults.filter(r => r.uid === s.id)), komp: ds.units.filter(u => ds.competency.some(c => c.uid === s.id && c.unitId === u.id && c.status === "K")).length, ac};
+  });
+  S.csvRekap = [["Nama", "NIS", "Kelas", "Kesiapan %", "XP", "Praktek", "Tugas", "Simulasi terbaik", "Kompeten", "Hadir bln ini", "Izin", "Sakit", "Alpa"], ...rows.map(r => [r.s.name, r.s.nis, r.s.kelas, r.ready, r.xp, r.prak ?? "", r.tugas ?? "", r.sim || "", r.komp + "/" + ds.units.length, r.ac.H, r.ac.I, r.ac.S, r.ac.A])];
+  return `<div class="card"><div class="item" style="border:0;padding:0"><h2>Rekap ${studs.length} murid</h2><button class="alt" data-act="csvrekap">CSV</button></div><div style="overflow-x:auto"><table>
+    <tr><th>Nama</th><th>Siap</th><th>Prak</th><th>Tgs</th><th>Sim</th><th>Komp</th><th>Hdr</th></tr>
+    ${rows.map(r => `<tr data-act="detail" data-u="${r.s.id}" style="cursor:pointer"><td>${esc(r.s.name)}<br><span class="small">${esc(r.s.kelas)}</span></td><td style="color:${r.ready < WARN_BELOW ? "#dc2626" : "#16a34a"};font-weight:700">${r.ready}%</td><td>${r.prak ?? "-"}</td><td>${r.tugas ?? "-"}</td><td>${r.sim || "-"}</td><td>${r.komp}/${ds.units.length}</td><td>${r.ac.H}</td></tr>`).join("")}</table></div>
+    <p class="small">Ketuk nama untuk melihat detail. Kehadiran = bulan ini.</p></div>`;
+}
+A.csvrekap = () => downloadCsv(S.csvRekap, "rekap-tsm27.csv");
+A.detail = el => { S.tab = "rekap"; S.profUid = el.dataset.u; render(); };
+async function tDetail() {
+  const ds = await loadAll("users", "questions", "submissions", "practice", "competency", "units", "taskSubs", "assignments", "simResults", "notes", "logbook", "ujikom");
+  await teacherKeys();
+  const prof = ds.users.find(u => u.id === S.profUid), att = await attOf(S.profUid);
+  if (!prof) { S.profUid = null; return tRekap(); }
+  const nts = ds.notes.filter(n => n.uid === prof.id).sort((a, b) => tsOf(b.at) - tsOf(a.at));
+  const sims = ds.simResults.filter(r => r.uid === prof.id).sort((a, b) => tsOf(b.at) - tsOf(a.at));
+  const ts = topicStats(prof.id, ds);
+  return `<button class="alt noprint" data-act="back">← Rekap</button>
+    <div class="card" style="margin-top:10px"><div style="display:flex;gap:14px;align-items:center">${avatar(prof, 72)}<div><b style="font-size:18px">${esc(prof.name)}</b><div class="small">${esc(prof.kelas)} · NIS ${esc(prof.nis)}<br>${esc(prof.email)}${prof.hp ? " · " + esc(prof.hp) : ""}</div></div></div>
+      ${prof.address || prof.dream ? `<div class="small" style="margin-top:8px">${esc(prof.address || "")} ${prof.dream ? "· Cita-cita: " + esc(prof.dream) : ""}</div>` : ""}</div>
+    <div class="card"><h2>Kesiapan per topik</h2>${Object.entries(ts).map(([t, x]) => { const p = x.tot ? Math.round(x.got / x.tot * 100) : 0; return `<div class="item"><span>${esc(t)}</span><b>${p}%</b></div>`; }).join("") || '<span class="small">Belum ada soal.</span>'}
+      <h3>Simulasi ujian</h3>${sims.slice(0, 5).map(r => `<div class="item"><span>${tsOf(r.at) ? new Date(tsOf(r.at) * 1000).toLocaleDateString("id-ID") : ""} · ${esc(r.topic)} (${r.total} soal)</span><b>${simScoreOf(r) ?? "-"}</b></div>`).join("") || '<span class="small">Belum pernah.</span>'}</div>
+    <div class="card noprint"><h2>Catatan pribadi guru</h2><p class="small">Hanya terlihat olehmu, tidak pernah terlihat murid.</p><textarea id="ntext" rows="2" placeholder="Mis. perlu dibimbing soal rem"></textarea><button data-act="noteadd" data-u="${prof.id}">Simpan catatan</button>
+      ${nts.map(n => `<div class="item"><span>${esc(n.text)}<br><span class="small">${tsOf(n.at) ? new Date(tsOf(n.at) * 1000).toLocaleDateString("id-ID") : ""}</span></span><button class="alt" data-act="notedel" data-id="${n.id}">Hapus</button></div>`).join("")}</div>
+    ${cardHtml(prof, ds, att)}`;
+}
+A.back = () => { S.profUid = null; S.tab = "rekap"; render(); };
+A.noteadd = async el => { const text = val("ntext"); if (!text) return; await addDoc(collection(db, "notes"), {uid: el.dataset.u, text, at: serverTimestamp()}); pending("notes"); render(); };
+A.notedel = async el => { if (!confirm("Hapus catatan?")) return; await deleteDoc(doc(db, "notes", el.dataset.id)); pending("notes"); render(); };
+
+/* ---- Absensi ---- */
+async function tAbsensi() {
+  const ds = await loadAll("users", "leaves"), school = await getSet("school");
+  const studs = studentsOf(ds), nm = nameMap(ds), ym = S.absDate.slice(0, 7), att = await attMonth(ym);
+  const day = att.filter(a => a.date === S.absDate), by = Object.fromEntries(day.map(a => [a.uid, a]));
+  const pend = ds.leaves.filter(l => l.status === "menunggu").sort((a, b) => a.date.localeCompare(b.date));
+  S.csvAbs = [["Nama", "Kelas", "Hadir", "Izin", "Sakit", "Alpa"], ...studs.map(s => { const c = attCounts(att.filter(a => a.uid === s.id)); return [s.name, s.kelas, c.H, c.I, c.S, c.A]; })];
+  return `${pend.length ? `<div class="card warn"><h2>Izin / sakit menunggu (${pend.length})</h2>${pend.map(l => `<div class="item" style="flex-direction:column"><div><b>${esc(nm[l.uid])}</b> · ${l.type === "S" ? "Sakit" : "Izin"} · ${fmtShort(l.date)}</div><div class="small">${esc(l.reason)}${l.link ? ` · <a href="${esc(l.link)}" target="_blank" rel="noopener">bukti</a>` : ""}</div>
+      <div class="row2"><button class="green" data-act="lvok" data-id="${l.id}">Setujui</button><button class="red" data-act="lvno" data-id="${l.id}">Tolak</button></div></div>`).join("")}</div>` : ""}
+    <div class="card"><h2>Absensi harian</h2><input type="date" id="absd" value="${S.absDate}" data-chg="absdate">
+      ${studs.map(s => { const a = by[s.id]; return `<div class="item" style="align-items:center"><span>${esc(s.name)}<br>${a ? pill(a.status) + ` <span class="small">${a.method === "gps" ? "GPS " + jam(a.at) : a.method === "izin" ? "dari pengajuan" : "manual"}</span>` : pill("N")}</span>
+        <span style="display:flex;gap:4px">${["H", "I", "S", "A"].map(k => `<button class="${a && a.status === k ? "" : "alt"}" data-act="setatt" data-u="${s.id}" data-s="${k}" style="padding:7px 9px">${k}</button>`).join("")}</span></div>`; }).join("") || '<span class="small">Belum ada murid.</span>'}
+      <p class="small">H=Hadir · I=Izin · S=Sakit · A=Alpa. Murid yang tidak terisi berarti belum absen.</p></div>
+    <div class="card"><div class="item" style="border:0;padding:0"><h2>Rekap bulan ${ym}</h2><button class="alt" data-act="csvabs">CSV</button></div>
+      <table><tr><th>Nama</th><th>H</th><th>I</th><th>S</th><th>A</th></tr>${S.csvAbs.slice(1).map(r => `<tr><td>${esc(r[0])}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}</td></tr>`).join("")}</table></div>
+    <div class="card"><h2>Lokasi sekolah</h2><p class="small">${school && school.lat != null ? `Tersimpan: ${school.lat.toFixed(5)}, ${school.lng.toFixed(5)} · radius ${school.radius || 100} m` : "Belum diatur."}</p>
+      <label>Radius (meter)</label><input id="srad" type="number" value="${(school && school.radius) || 100}"><button data-act="setschool">Pakai lokasiku sekarang (buka saat berada di sekolah)</button><p class="small" id="smsg"></p></div>`;
+}
+A.absdate = el => { S.absDate = el.value || today(); render(); };
+A.csvabs = () => downloadCsv(S.csvAbs, "absensi-" + S.absDate.slice(0, 7) + ".csv");
+A.setatt = async el => {
+  await setDoc(doc(db, "attendance", el.dataset.u + "_" + S.absDate), {uid: el.dataset.u, date: S.absDate, status: el.dataset.s, method: "manual", at: serverTimestamp()});
+  invalAtt(); const y = window.scrollY; await render(); window.scrollTo(0, y);
+};
+A.lvok = async el => {
+  const l = (await load("leaves")).find(x => x.id === el.dataset.id); if (!l) return;
+  await updateDoc(doc(db, "leaves", l.id), {status: "disetujui"});
+  await setDoc(doc(db, "attendance", l.uid + "_" + l.date), {uid: l.uid, date: l.date, status: l.type, method: "izin", at: serverTimestamp()});
+  pending("leaves"); invalAtt(); toast("Disetujui dan masuk absensi"); render();
+};
+A.lvno = async el => { await updateDoc(doc(db, "leaves", el.dataset.id), {status: "ditolak"}); pending("leaves"); render(); };
+A.setschool = async () => {
+  const msg = $i("smsg"); msg.textContent = "Mencari lokasi…";
+  try {
+    const pos = await getPos(), r = +val("srad") || 100;
+    await setDoc(doc(db, "settings", "school"), {lat: pos.coords.latitude, lng: pos.coords.longitude, radius: r});
+    delete cache["set:school"]; toast("Lokasi sekolah tersimpan (akurasi ±" + Math.round(pos.coords.accuracy) + " m)"); render();
+  } catch (e) { msg.textContent = geoErr(e); }
+};
+
+/* ---- Soal ---- */
+async function tSoal() {
+  const ds = await loadAll("questions"); await teacherKeys();
+  const tp = topicOptions(ds.questions);
+  const list = [...ds.questions].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  return `<div class="card"><h2>Buat soal</h2>
+    <label>Jenis</label><select id="qmode"><option value="harian">Soal harian (dapat XP)</option><option value="simulasi">Bank simulasi ujian (latihan, tanpa XP)</option></select>
+    <label>Topik</label><input id="qtopic" list="tplist" placeholder="Mis. Sistem rem"><datalist id="tplist">${tp.map(t => `<option value="${esc(t)}">`).join("")}</datalist>
+    <textarea id="qtext" rows="3" placeholder="Pertanyaan"></textarea>
+    ${[0, 1, 2, 3].map(i => `<input id="qo${i}" placeholder="Pilihan ${"ABCD"[i]}">`).join("")}
+    <div class="row2"><div><label>Jawaban benar</label><select id="qans">${["A", "B", "C", "D"].map((l, i) => `<option value="${i}">${l}</option>`).join("")}</select></div>
+      <div><label>XP (harian)</label><input id="qxp" type="number" value="10"></div></div>
+    <label>Tanggal tayang (harian)</label><input id="qdate" type="date" value="${today()}">
+    <textarea id="qexp" rows="2" placeholder="Pembahasan (tampil setelah murid menjawab)"></textarea>
+    <label>Gambar (opsional)</label><input id="qimgf" type="file" accept="image/*" data-chg="qimg"><div id="qimgpv"></div>
+    <button data-act="qadd">Simpan soal</button></div>
+    <h2>Daftar soal (${list.length})</h2>
+    ${list.map(q => `<div class="card"><div class="small"><span class="tag">${q.mode === "simulasi" ? "Simulasi" : "Harian"}</span><span class="tag">${esc(q.topic || "Umum")}</span>${q.mode === "simulasi" ? "" : q.date + " · " + q.xp + " XP"}</div>
+      <b>${esc(q.text)}</b>${q.image ? `<img class="qimg" src="${esc(q.image)}" alt="">` : ""}${q.options.map((o, i) => `<div class="${keyCache[q.id] === i ? "ok" : "small"}">${"ABCD"[i]}. ${esc(o)}</div>`).join("")}
+      ${q.explain ? `<div class="small">Pembahasan: ${esc(q.explain)}</div>` : ""}<button class="alt" data-act="qdel" data-id="${q.id}" style="margin-top:6px">Hapus</button></div>`).join("")}`;
+}
+A.qimg = async el => { const f = el.files[0]; if (!f) return; try { S.qimg = await fitImage(f); $i("qimgpv").innerHTML = `<img class="qimg" src="${S.qimg}" alt="">`; } catch { alert("Gambar tidak bisa dibaca."); } };
+A.qadd = async () => {
+  const opts = [0, 1, 2, 3].map(i => val("qo" + i)).filter(Boolean), ans = +val("qans");
+  if (!val("qtext") || opts.length < 2) return alert("Isi pertanyaan dan minimal 2 pilihan.");
+  if (ans >= opts.length) return alert("Jawaban benar menunjuk pilihan yang kosong.");
+  const ref = doc(collection(db, "questions")), mode = val("qmode");
+  await setDoc(ref, {text: val("qtext"), options: opts, topic: val("qtopic") || "Umum", mode, explain: val("qexp"), image: S.qimg || "", date: val("qdate") || today(), xp: +val("qxp") || 10, createdAt: serverTimestamp()});
+  await setDoc(doc(db, "keys", ref.id), {answer: ans});
+  S.qimg = ""; pending("questions", "keysAll"); toast("Soal tersimpan"); render();
+};
+A.qdel = async el => { if (!confirm("Hapus soal ini?")) return; await deleteDoc(doc(db, "questions", el.dataset.id)); try { await deleteDoc(doc(db, "keys", el.dataset.id)); } catch (e) {} pending("questions", "keysAll"); render(); };
+
+/* ---- Praktek ---- */
+async function tPraktek() {
+  const ds = await loadAll("practice", "users"), nm = nameMap(ds);
+  const rows = [...ds.practice].sort((a, b) => (a.score == null ? 0 : 1) - (b.score == null ? 0 : 1) || tsOf(b.createdAt) - tsOf(a.createdAt));
+  return `<h2>Video praktek (${rows.filter(p => p.score == null).length} belum dinilai)</h2>${rows.map(p => `<div class="card"><div class="item" style="border:0;padding:0"><b>${esc(nm[p.uid] || p.name)}</b>${p.score == null ? pill("menunggu") : `<b style="font-size:20px">${p.score}</b>`}</div>
+    <div>${esc(p.title)} · <a href="${esc(p.videoUrl)}" target="_blank" rel="noopener">Buka video</a></div>
+    <div class="row2" style="margin-top:6px">${ASPECTS.map(([k, l]) => `<div><label>${l}</label><input id="pr_${p.id}_${k}" type="number" min="0" max="100" value="${p.rubric && p.rubric[k] != null ? p.rubric[k] : ""}"></div>`).join("")}</div>
+    <input id="pf_${p.id}" placeholder="Komentar" value="${esc(p.feedback || "")}"><button data-act="prate" data-id="${p.id}">Simpan nilai</button></div>`).join("") || empty("Belum ada kiriman video.")}`;
+}
+A.prate = async el => {
+  const id = el.dataset.id, rubric = {};
+  for (const [k] of ASPECTS) { const v = $i(`pr_${id}_${k}`).value; if (v !== "") { const n = +v; if (n < 0 || n > 100) return alert("Nilai harus 0-100."); rubric[k] = n; } }
+  const vals = Object.values(rubric); if (!vals.length) return alert("Isi minimal satu aspek nilai.");
+  await updateDoc(doc(db, "practice", id), {rubric, score: avg(vals), feedback: val("pf_" + id)});
+  pending("practice"); toast("Nilai tersimpan"); const y = window.scrollY; await render(); window.scrollTo(0, y);
+};
+
+/* ---- Tugas ---- */
+async function tTugas() {
+  const ds = await loadAll("assignments", "taskSubs", "users"), nm = nameMap(ds), studs = studentsOf(ds);
+  const sel = S.assignId && ds.assignments.find(a => a.id === S.assignId);
+  if (sel) {
+    const subs = ds.taskSubs.filter(s => s.aid === sel.id), by = Object.fromEntries(subs.map(s => [s.uid, s]));
+    return `<button class="alt" data-act="tback">← Daftar tugas</button><div class="card" style="margin-top:10px"><h2>${esc(sel.title)}</h2><div class="small">Tenggat ${sel.due ? fmtDate(sel.due) : "-"} · terkumpul ${subs.length} dari ${studs.length}</div>${sel.desc ? `<p>${esc(sel.desc)}</p>` : ""}</div>
+      ${studs.map(s => { const x = by[s.id], late = x && sel.due && x.at && dateOfTs(x.at) > sel.due;
+        return `<div class="card"><div class="item" style="border:0;padding:0"><b>${esc(s.name)}</b>${x ? (x.score != null ? pill("dinilai") : pill("terkirim")) : pill(sel.due && sel.due < today() ? "telat" : "belum")}</div>
+        ${x ? `<div class="small"><a href="${esc(x.link)}" target="_blank" rel="noopener">Buka hasil</a>${x.note ? " · " + esc(x.note) : ""}${late ? " · terlambat" : ""}</div>
+          <div class="row2"><input id="gs_${x.id}" type="number" min="0" max="100" placeholder="Nilai" value="${x.score ?? ""}"><input id="gf_${x.id}" placeholder="Komentar" value="${esc(x.feedback || "")}"></div><button data-act="tgrade" data-id="${x.id}">Simpan nilai</button>` : ""}</div>`; }).join("")}`;
+  }
+  return `<div class="card"><h2>Buat tugas</h2><input id="atitle" placeholder="Judul tugas"><textarea id="adesc" rows="2" placeholder="Petunjuk"></textarea><label>Tenggat</label><input id="adue" type="date" value="${addDays(today(), 7)}"><button data-act="aadd">Terbitkan</button></div>
+    <h2>Daftar tugas</h2>${[...ds.assignments].sort((a, b) => (b.due || "").localeCompare(a.due || "")).map(a => { const n = ds.taskSubs.filter(s => s.aid === a.id); return `<div class="card"><div class="item" style="border:0;padding:0"><b>${esc(a.title)}</b><span class="small">Tenggat ${a.due ? fmtShort(a.due) : "-"}</span></div>
+      <div class="small">Terkumpul ${n.length}/${studs.length} · dinilai ${n.filter(x => x.score != null).length}</div><div class="row2" style="margin-top:6px"><button data-act="aopen" data-id="${a.id}">Buka & nilai</button><button class="alt" data-act="adel" data-id="${a.id}">Hapus</button></div></div>`; }).join("") || empty("Belum ada tugas.")}`;
+}
+A.tback = () => { S.assignId = null; render(); };
+A.aopen = el => { S.assignId = el.dataset.id; render(); };
+A.aadd = async () => { if (!val("atitle")) return alert("Isi judul."); await addDoc(collection(db, "assignments"), {title: val("atitle"), desc: val("adesc"), due: val("adue"), createdAt: serverTimestamp()}); pending("assignments"); toast("Tugas terbit"); render(); };
+A.adel = async el => { if (!confirm("Hapus tugas ini? Kiriman murid tetap tersimpan.")) return; await deleteDoc(doc(db, "assignments", el.dataset.id)); pending("assignments"); render(); };
+A.tgrade = async el => {
+  const id = el.dataset.id, n = +val("gs_" + id);
+  if ($i("gs_" + id).value === "" || n < 0 || n > 100) return alert("Nilai harus 0-100.");
+  await updateDoc(doc(db, "taskSubs", id), {score: n, feedback: val("gf_" + id)}); pending("taskSubs"); toast("Nilai tersimpan"); const y = window.scrollY; await render(); window.scrollTo(0, y);
+};
+
+/* ---- Logbook ---- */
+async function tLogbook() {
+  const ds = await loadAll("logbook", "users", "units"), nm = nameMap(ds), un = id => (ds.units.find(u => u.id === id) || {}).name;
+  const rows = [...ds.logbook].sort((a, b) => (a.status === "menunggu" ? 0 : 1) - (b.status === "menunggu" ? 0 : 1) || b.date.localeCompare(a.date)).slice(0, 60);
+  return `<h2>Logbook murid (${ds.logbook.filter(l => l.status === "menunggu").length} menunggu)</h2>${rows.map(l => `<div class="card"><div class="item" style="border:0;padding:0"><b>${esc(nm[l.uid])}</b>${pill(l.status)}</div>
+    <div class="small">${fmtShort(l.date)}${l.unitId && un(l.unitId) ? " · " + esc(un(l.unitId)) : ""}</div><b>${esc(l.title)}</b><p>${esc(l.desc)}</p>${l.link ? `<a href="${esc(l.link)}" target="_blank" rel="noopener">Lihat bukti</a>` : ""}
+    <input id="ln_${l.id}" placeholder="Catatan untuk murid" value="${esc(l.note || "")}"><div class="row2"><button class="green" data-act="lgset" data-id="${l.id}" data-s="disetujui">Setujui</button><button class="red" data-act="lgset" data-id="${l.id}" data-s="revisi">Minta revisi</button></div></div>`).join("") || empty("Belum ada logbook.")}`;
+}
+A.lgset = async el => { await updateDoc(doc(db, "logbook", el.dataset.id), {status: el.dataset.s, note: val("ln_" + el.dataset.id)}); pending("logbook"); const y = window.scrollY; await render(); window.scrollTo(0, y); };
+
+/* ---- Kompetensi ---- */
+async function tKomp() {
+  const ds = await loadAll("users", "units", "competency"), studs = studentsOf(ds);
+  const units = [...ds.units].sort((a, b) => (a.order || 0) - (b.order || 0));
+  if (!S.kompUid || !studs.some(s => s.id === S.kompUid)) S.kompUid = studs[0] && studs[0].id;
+  return `<div class="card"><h2>Penilaian kompetensi</h2>${studs.length ? `<select id="ksel" data-chg="ksel">${studs.map(s => `<option value="${s.id}" ${s.id === S.kompUid ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select>` : '<span class="small">Belum ada murid.</span>'}
+    ${units.map(u => { const c = ds.competency.find(x => x.uid === S.kompUid && x.unitId === u.id);
+      return `<div class="item" style="flex-direction:column"><div class="item" style="border:0;padding:0"><b>${esc(u.name)}</b><span>${c ? (c.status === "K" ? '<span class="ok">Kompeten</span>' : '<span class="no">Belum</span>') : '<span class="small">-</span>'}</span></div>
+        <input id="kn_${u.id}" placeholder="Catatan" value="${esc((c && c.note) || "")}"><div class="row2"><button class="green" data-act="kset" data-u="${u.id}" data-s="K">Kompeten</button><button class="red" data-act="kset" data-u="${u.id}" data-s="B">Belum kompeten</button></div></div>`; }).join("") || '<p class="small">Tambahkan unit kompetensi di bawah.</p>'}</div>
+    <div class="card"><h2>Unit kompetensi</h2><div class="row2"><input id="uname" placeholder="Nama unit"><input id="uorder" type="number" placeholder="Urutan" value="${units.length + 1}"></div><button data-act="uadd">Tambah unit</button>
+      ${units.map(u => `<div class="item"><span>${u.order || ""}. ${esc(u.name)}</span><button class="alt" data-act="udel" data-id="${u.id}">Hapus</button></div>`).join("")}</div>`;
+}
+A.ksel = el => { S.kompUid = el.value; render(); };
+A.kset = async el => {
+  const u = el.dataset.u; await setDoc(doc(db, "competency", S.kompUid + "_" + u), {uid: S.kompUid, unitId: u, status: el.dataset.s, note: val("kn_" + u), at: serverTimestamp()});
+  pending("competency"); const y = window.scrollY; await render(); window.scrollTo(0, y);
+};
+A.uadd = async () => { if (!val("uname")) return; await addDoc(collection(db, "units"), {name: val("uname"), order: +val("uorder") || 0}); pending("units"); render(); };
+A.udel = async el => { if (!confirm("Hapus unit ini?")) return; await deleteDoc(doc(db, "units", el.dataset.id)); pending("units"); render(); };
+
+/* ---- Jadwal ---- */
+async function tJadwal() {
+  const ds = await loadAll("schedule", "users"), studs = studentsOf(ds), nm = nameMap(ds);
+  const evs = [...ds.schedule].sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
+  return `<div class="card"><h2>Tambah jadwal</h2>
+    <select id="stype"><option value="pelajaran">Pelajaran</option><option value="ujikom">Giliran / jadwal ujikom</option><option value="lainnya">Lainnya</option></select>
+    <input id="stitle" placeholder="Judul, mis. Praktek rem"><div class="row2"><input id="sdate" type="date" value="${today()}"><input id="stime" type="time"></div>
+    <input id="splace" placeholder="Tempat (opsional)"><input id="snote" placeholder="Catatan (opsional)">
+    <label>Untuk siapa (kosongkan = semua murid; pilih beberapa untuk giliran khusus)</label>
+    <select id="suids" multiple size="5">${studs.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("")}</select>
+    <button data-act="sadd">Simpan jadwal</button></div>
+    <h2>Semua jadwal</h2>${evs.map(e => `<div class="card"><div class="small">${fmtShort(e.date)}${e.time ? " · " + esc(e.time) : ""}${e.place ? " · " + esc(e.place) : ""} · <span class="tag">${esc(e.type)}</span></div><b>${esc(e.title)}</b>
+      <div class="small">${e.uids && e.uids.length ? "Untuk: " + e.uids.map(u => esc(nm[u] || "?")).join(", ") : "Semua murid"}${e.note ? " · " + esc(e.note) : ""}</div><button class="alt" data-act="sdel" data-id="${e.id}" style="margin-top:6px">Hapus</button></div>`).join("") || empty("Belum ada jadwal.")}`;
+}
+A.sadd = async () => {
+  if (!val("stitle") || !val("sdate")) return alert("Isi judul dan tanggal.");
+  const uids = [...$i("suids").selectedOptions].map(o => o.value);
+  await addDoc(collection(db, "schedule"), {type: $i("stype").value, title: val("stitle"), date: val("sdate"), time: val("stime"), place: val("splace"), note: val("snote"), uids, createdAt: serverTimestamp()});
+  pending("schedule"); toast("Jadwal tersimpan"); render();
+};
+A.sdel = async el => { if (!confirm("Hapus jadwal ini?")) return; await deleteDoc(doc(db, "schedule", el.dataset.id)); pending("schedule"); render(); };
+
+/* ---- Info, hitung mundur, backup ---- */
+async function tInfo() {
+  const ds = await loadAll("announcements"), exam = await getSet("exam") || {}, sim = await getSet("sim") || {};
+  const anns = [...ds.announcements].sort((a, b) => tsOf(b.createdAt) - tsOf(a.createdAt));
+  return `<div class="card"><h2>Hitung mundur ujikom</h2><input id="etitle" placeholder="Nama ujian" value="${esc(exam.title || "Uji Kompetensi")}"><input id="edate" type="date" value="${esc(exam.date || "")}"><button data-act="esave">Simpan</button></div>
+    <div class="card"><h2>Pengumuman</h2><textarea id="atext" rows="2" placeholder="Tulis pengumuman untuk semua murid"></textarea><button data-act="annadd">Kirim</button>
+      ${anns.map(a => `<div class="item"><span>${esc(a.text)}<br><span class="small">${tsOf(a.createdAt) ? new Date(tsOf(a.createdAt) * 1000).toLocaleDateString("id-ID") : ""}</span></span><button class="alt" data-act="anndel" data-id="${a.id}">Hapus</button></div>`).join("")}</div>
+    <div class="card ${sim.open ? "" : "warn"}"><h2>Kunci jawaban simulasi: ${sim.open ? "TERBUKA" : "TERKUNCI"}</h2><p class="small">${sim.open ? "Murid bisa melihat nilai dan pembahasan simulasi." : "Murid tetap bisa mengerjakan simulasi, tetapi nilai dan pembahasan baru tampil setelah kamu membukanya."}</p>
+      <button class="${sim.open ? "red" : "green"}" data-act="simlock">${sim.open ? "Kunci kembali" : "Buka untuk murid"}</button></div>
+    <div class="card"><h2>Backup data</h2><p class="small">Unduh semua data (murid, nilai, absensi, soal, dll) sebagai satu berkas JSON. Simpan di Google Drive. Jika tombol tidak mengunduh di aplikasi, buka TSM27 lewat Chrome.</p><button data-act="backup">Unduh backup</button><p class="small" id="bkmsg"></p></div>`;
+}
+A.esave = async () => { await setDoc(doc(db, "settings", "exam"), {title: val("etitle"), date: val("edate")}); delete cache["set:exam"]; toast("Tersimpan"); };
+A.annadd = async () => { if (!val("atext")) return; await addDoc(collection(db, "announcements"), {text: val("atext"), createdAt: serverTimestamp()}); pending("announcements"); render(); };
+A.anndel = async el => { await deleteDoc(doc(db, "announcements", el.dataset.id)); pending("announcements"); render(); };
+A.backup = async () => {
+  const msg = $i("bkmsg"); msg.textContent = "Mengumpulkan data… (membaca semua koleksi)";
+  const names = ["users", "questions", "keys", "submissions", "practice", "units", "competency", "announcements", "settings", "attendance", "leaves", "logbook", "assignments", "taskSubs", "schedule", "notes", "simResults", "ujikom"], out = {exportedAt: new Date().toISOString()};
+  for (const n of names) out[n] = await list(collection(db, n));
+  downloadFile(JSON.stringify(out, null, 1), "backup-tsm27-" + today() + ".json", "application/json");
+  msg.textContent = "Selesai: " + names.map(n => n + " " + out[n].length).join(", ");
+};
+
+A.simlock = async () => { const cur = (await getSet("sim")) || {}; await setDoc(doc(db, "settings", "sim"), {open: !cur.open}); delete cache["set:sim"]; toast(cur.open ? "Dikunci" : "Dibuka untuk murid"); render(); };
+
+/* ---- Ujikom: hasil Lulus / Belum Lulus ---- */
+async function tUjikom() {
+  const ds = await loadAll("users", "ujikom"), studs = studentsOf(ds), by = Object.fromEntries(ds.ujikom.map(x => [x.id, x]));
+  const n = k => ds.ujikom.filter(x => x.result === k).length, np = ds.ujikom.filter(x => !x.published).length;
+  S.csvUj = [["Nama", "Kelas", "Hasil", "Nilai", "Tanggal", "Catatan", "Diumumkan"], ...studs.map(s => { const x = by[s.id] || {}; return [s.name, s.kelas, x.result === "lulus" ? "Lulus" : x.result === "belum" ? "Belum lulus" : "", x.score ?? "", x.date || "", x.note || "", x.published ? "ya" : "tidak"]; })];
+  return `<div class="card"><div class="item" style="border:0;padding:0"><h2>Hasil uji kompetensi</h2><button class="alt" data-act="csvuj">CSV</button></div>
+    <div class="small">Lulus ${n("lulus")} · Belum lulus ${n("belum")} · Belum diisi ${studs.length - ds.ujikom.length} · Belum diumumkan ${np}</div>
+    <p class="small">Isi hasil, lalu tekan Umumkan. Murid hanya melihat hasil yang sudah diumumkan. Catatan resmi tetap mengikuti form dari dinas.</p>
+    ${np ? `<button class="green" data-act="ujall" style="width:100%">Umumkan semua yang sudah diisi (${np})</button>` : ""}</div>
+    ${studs.map(s => { const x = by[s.id] || {};
+      return `<div class="card"><div class="item" style="border:0;padding:0"><b>${esc(s.name)}</b>${x.result ? `<span class="pill" style="background:${x.result === "lulus" ? "#dcfce7" : "#fee2e2"};color:${x.result === "lulus" ? "#166534" : "#991b1b"}">${x.result === "lulus" ? "Lulus" : "Belum lulus"}${x.published ? " ✓" : " (draf)"}</span>` : pill("N")}</div>
+      <div class="row2"><select id="ur_${s.id}"><option value="">- Hasil -</option><option value="lulus" ${x.result === "lulus" ? "selected" : ""}>Lulus / Kompeten</option><option value="belum" ${x.result === "belum" ? "selected" : ""}>Belum lulus</option></select>
+        <input id="us_${s.id}" type="number" min="0" max="100" placeholder="Nilai akhir" value="${x.score ?? ""}"></div>
+      <input id="ud_${s.id}" type="date" value="${esc(x.date || today())}"><input id="un_${s.id}" placeholder="Catatan penguji" value="${esc(x.note || "")}">
+      <div class="row2"><button class="alt" data-act="ujsave" data-u="${s.id}" data-p="0">Simpan draf</button><button data-act="ujsave" data-u="${s.id}" data-p="1">Simpan &amp; umumkan</button></div></div>`; }).join("") || empty("Belum ada murid.")}`;
+}
+A.csvuj = () => downloadCsv(S.csvUj, "hasil-ujikom.csv");
+A.ujsave = async el => {
+  const u = el.dataset.u, r = $i("ur_" + u).value, sc = $i("us_" + u).value;
+  if (!r) return alert("Pilih hasil dulu.");
+  if (sc !== "" && (+sc < 0 || +sc > 100)) return alert("Nilai harus 0-100.");
+  await setDoc(doc(db, "ujikom", u), {uid: u, result: r, score: sc === "" ? null : +sc, date: val("ud_" + u), note: val("un_" + u), examiner: TEACHER_NAME, published: el.dataset.p === "1", at: serverTimestamp()});
+  pending("ujikom"); toast(el.dataset.p === "1" ? "Diumumkan ke murid" : "Draf tersimpan"); const y = window.scrollY; await render(); window.scrollTo(0, y);
+};
+A.ujall = async () => {
+  if (!confirm("Umumkan semua hasil yang sudah diisi ke murid masing-masing?")) return;
+  for (const x of (await load("ujikom")).filter(x => !x.published)) await updateDoc(doc(db, "ujikom", x.id), {published: true});
+  pending("ujikom"); toast("Semua diumumkan"); render();
+};
+
 </script>
 </body>
 </html>
