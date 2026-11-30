@@ -93,6 +93,8 @@ const firebaseConfig = {
 const TEACHER_EMAILS = ["rfallen154@gmail.com"]; // harus sama dengan di firestore.rules
 const TEACHER_NAME = "Pak Ray";
 const XP_PER_LEVEL = 100;
+const BATAS = 78; // batas nilai simulasi praktek
+const JOBS = [["cvt", "Servis CVT", "CVT"], ["tb", "Servis Throttle Body", "Throttle Body"], ["klep", "Penyetelan Klep", "Klep"], ["head", "Perakitan Komponen Head", "Head"]];
 const WARN_BELOW = 50; // kesiapan (%) di bawah angka ini ditandai "perlu perhatian"
 const ASPECTS = [["k3", "K3 (keselamatan kerja)"], ["prosedur", "Prosedur kerja"], ["hasil", "Hasil pekerjaan"], ["waktu", "Ketepatan waktu"]];
 /* =============================================== */
@@ -192,7 +194,7 @@ const ownQ = n => query(collection(db, n), where("uid", "==", me.uid));
 const SRC = {
   users: () => collection(db, "users"), questions: () => collection(db, "questions"), units: () => collection(db, "units"),
   announcements: () => collection(db, "announcements"), assignments: () => collection(db, "assignments"), schedule: () => collection(db, "schedule"),
-  keysAll: () => collection(db, "keys"), ujikom: () => collection(db, "ujikom"), notes: () => isTeacher ? collection(db, "notes") : query(collection(db, "notes"), where("uid", "==", me.uid), where("shared", "==", true)),
+  keysAll: () => collection(db, "keys"), simPrak: () => collection(db, "simPrak"), ujikom: () => collection(db, "ujikom"), notes: () => isTeacher ? collection(db, "notes") : query(collection(db, "notes"), where("uid", "==", me.uid), where("shared", "==", true)),
   submissions: () => isTeacher ? collection(db, "submissions") : ownQ("submissions"),
   practice: () => isTeacher ? collection(db, "practice") : ownQ("practice"),
   competency: () => isTeacher ? collection(db, "competency") : ownQ("competency"),
@@ -203,6 +205,7 @@ const SRC = {
   attendance: () => ownQ("attendance")
 };
 const load = async (n, force) => {
+  if (n === "simPrak" && !isTeacher) { if (force || !cache[n]) { try { const d = await getDoc(doc(db, "simPrak", me.uid)); cache[n] = d.exists() ? [{id: d.id, ...d.data()}] : []; } catch (e) { cache[n] = []; } } return cache[n]; }
   if (n === "ujikom" && !isTeacher) { if (force || !cache[n]) { try { const d = await getDoc(doc(db, "ujikom", me.uid)); cache[n] = d.exists() ? [{id: d.id, ...d.data()}] : []; } catch (e) { cache[n] = []; } } return cache[n]; }
   if (force || !cache[n]) cache[n] = await list(SRC[n]()); return cache[n];
 };
@@ -277,6 +280,36 @@ const badgesOf = c => {
 const attCounts = (att, prefix) => { const m = prefix ? att.filter(a => a.date.startsWith(prefix)) : att; const c = k => m.filter(a => a.status === k).length; return {H: c("H"), I: c("I"), S: c("S"), A: c("A")}; };
 const simScoreOf = r => { if (r.score != null) return r.score; if (!r.qids || !r.ans || !r.qids.every(q => q in keyCache)) return null; return Math.round(r.qids.filter((q, i) => keyCache[q] === r.ans[i]).length / r.qids.length * 100); };
 const simBestOf = rs => rs.reduce((m, r) => Math.max(m, simScoreOf(r) || 0), 0);
+const spVals = r => JOBS.map(([k]) => r && r.scores && r.scores[k] != null && r.scores[k] !== "" ? +r.scores[k] : null);
+const spAvg = r => { const v = spVals(r).filter(x => x != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length * 10) / 10 : null; };
+function barSvg(vals) { // vals: [{l, v}] v bisa null
+  const W = 320, H = 200, top = 24, bot = 40, left = 10, bw = 50, gap = (W - left * 2 - bw * vals.length) / (vals.length - 1 || 1), ph = H - top - bot, y = v => top + ph - ph * v / 100;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Grafik batang nilai">
+    <line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="#cbd5e1"/>
+    <line x1="0" x2="${W}" y1="${y(BATAS)}" y2="${y(BATAS)}" stroke="#f59e0b" stroke-dasharray="4 3"/>
+    ${vals.map((b, i) => { const x = left + i * (bw + gap), v = b.v == null ? 0 : b.v, col = b.v == null ? "#e5e7eb" : b.v < BATAS ? "#dc2626" : "#16a34a";
+      return `<rect x="${x}" y="${y(v)}" width="${bw}" height="${Math.max(0, y(0) - y(v))}" rx="4" fill="${col}"/><text x="${x + bw / 2}" y="${y(v) - 4}" text-anchor="middle" font-size="12" font-weight="700" fill="#111">${b.v == null ? "-" : b.v}</text>
+      <text x="${x + bw / 2}" y="${H - 22}" text-anchor="middle" font-size="10" fill="#374151">${esc(b.l)}</text>`; }).join("")}</svg>`;
+}
+function radarSvg(vals) { // vals: [{l, v}] (4 sumbu)
+  const cx = 160, cy = 105, R = 70, n = vals.length, pt = (i, r) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
+  const poly = r => vals.map((_, i) => pt(i, r).join(",")).join(" ");
+  const data = vals.map((b, i) => pt(i, R * (b.v == null ? 0 : b.v) / 100).join(",")).join(" ");
+  return `<svg viewBox="0 0 320 215" width="100%" role="img" aria-label="Grafik radar nilai">
+    ${[25, 50, 75, 100].map(p => `<polygon points="${poly(R * p / 100)}" fill="none" stroke="#e5e7eb"/>`).join("")}
+    <polygon points="${poly(R * BATAS / 100)}" fill="none" stroke="#f59e0b" stroke-dasharray="4 3"/>
+    ${vals.map((_, i) => `<line x1="${cx}" y1="${cy}" x2="${pt(i, R)[0]}" y2="${pt(i, R)[1]}" stroke="#e5e7eb"/>`).join("")}
+    <polygon points="${data}" fill="#4f46e5" fill-opacity=".25" stroke="#4f46e5" stroke-width="2"/>
+    ${vals.map((b, i) => { const [x, y] = pt(i, R + 16), a = i === 1 ? "start" : i === 3 ? "end" : "middle"; return `<text x="${x}" y="${y + 3}" text-anchor="${a}" font-size="10" fill="#374151">${esc(b.l)}${b.v == null ? "" : " " + b.v}</text>`; }).join("")}</svg>`;
+}
+function spCharts(r) {
+  const v = spVals(r), vals = JOBS.map((j, i) => ({l: j[2], v: v[i]})), avgv = spAvg(r), filled = vals.filter(x => x.v != null);
+  const weak = filled.length ? filled.reduce((m, x) => x.v < m.v ? x : m) : null, low = filled.filter(x => x.v < BATAS);
+  return `<div style="font-size:30px;font-weight:800;text-align:center;color:${avgv != null && avgv < BATAS ? "#dc2626" : "#16a34a"}">${avgv ?? "-"}<span class="small" style="font-weight:400"> rata-rata</span></div>
+    <div class="row2" style="margin:6px 0">${JOBS.map((j, i) => `<div class="item" style="border:0;padding:4px 0"><span class="small">${j[1]}</span><b style="color:${v[i] != null && v[i] < BATAS ? "#dc2626" : "#111"}">${v[i] ?? "-"}</b></div>`).join("")}</div>
+    ${barSvg(vals)}${radarSvg(vals)}
+    ${weak ? `<p class="small" style="margin:6px 0 0">${low.length ? `Di bawah batas ${BATAS}: <b>${low.map(x => esc(x.l)).join(", ")}</b>. Paling perlu latihan: <b>${esc(JOBS[vals.indexOf(weak)][1])}</b> (${weak.v}).` : `Semua pekerjaan sudah di atas batas ${BATAS}.`}</p>` : ""}`;
+}
 const topicOptions = qs => [...new Set(qs.map(q => q.topic || "Umum"))].sort();
 
 /* ---------- kartu hasil (dipakai murid & guru) ---------- */
@@ -353,7 +386,7 @@ async function studentRender() {
   loading("TSM27");
   const prof = await ensureProfile();
   if (!prof.nis || !prof.kelas) S.page = "profil";
-  const pages = {home: pHome, soal: pSoal, simulasi: pSim, praktek: pPraktek, tugas: pTugas, logbook: pLogbook, izin: pIzin, absen: pAbsen, jadwal: pJadwal, kompetensi: pKomp, profil: pProfil, kartu: pKartu};
+  const pages = {home: pHome, soal: pSoal, simulasi: pSim, simprak: pSimPrak, praktek: pPraktek, tugas: pTugas, logbook: pLogbook, izin: pIzin, absen: pAbsen, jadwal: pJadwal, kompetensi: pKomp, profil: pProfil, kartu: pKartu};
   const html = await (pages[S.page] || pHome)(prof);
   shell(esc((prof.name || me.displayName || "Murid").split(" ")[0]), html, sNav());
 }
@@ -362,7 +395,7 @@ const ring = (pct, label) => { const r = 26, c = 2 * Math.PI * r; return `<svg w
 
 /* ---- Beranda ---- */
 async function pHome(prof) {
-  const ds = await loadAll("questions", "submissions", "units", "competency", "announcements", "assignments", "taskSubs", "schedule", "attendance", "simResults", "ujikom", "notes");
+  const ds = await loadAll("questions", "submissions", "units", "competency", "announcements", "assignments", "taskSubs", "schedule", "attendance", "simResults", "ujikom", "notes", "simPrak");
   await ensureKeys([...ds.submissions.map(s => s.qid), ...ds.simResults.filter(r => r.score == null).flatMap(r => r.qids || [])]);
   const exam = await getSet("exam");
   const t = today(), xp = xpFor(me.uid, ds), tot = totalXpOf(ds), ready = tot ? Math.round(xp / tot * 100) : 0;
@@ -385,6 +418,7 @@ async function pHome(prof) {
     <div style="margin-top:12px;font-size:13px">🔥 Streak <b>${streak} hari</b> ${bd.map(b => `<span title="${b[1]}">${b[0]}</span>`).join(" ")}</div></div>
     ${ds.ujikom[0] ? `<div class="card" style="text-align:center;border:2px solid ${ds.ujikom[0].result === "lulus" ? "#16a34a" : "#dc2626"}"><div class="small">Hasil Uji Kompetensi</div><div style="font-size:26px;font-weight:800;color:${ds.ujikom[0].result === "lulus" ? "#16a34a" : "#dc2626"}">${ds.ujikom[0].result === "lulus" ? "🎉 KOMPETEN / LULUS" : "BELUM LULUS"}</div>${ds.ujikom[0].note ? `<div class="small">${esc(ds.ujikom[0].note)}</div>` : ""}</div>` : ""}
     ${ds.notes.length ? `<div class="card" style="border-left:5px solid #7c3aed"><h2>💬 Catatan dari guru</h2>${[...ds.notes].sort((a, b) => tsOf(b.at) - tsOf(a.at)).slice(0, 5).map(n => `<div class="item"><span>${esc(n.text)}<br><span class="small">${tsOf(n.at) ? new Date(tsOf(n.at) * 1000).toLocaleDateString("id-ID") : ""}</span></span></div>`).join("")}</div>` : ""}
+    ${ds.simPrak[0] ? `<button class="tile" data-act="go" data-p="simprak" style="margin-bottom:14px;min-height:0;background:linear-gradient(135deg,#0ea5e9,#4f46e5)"><span class="ic">🛠</span><span>Hasil Simulasi Praktek<br><small>Rata-rata ${spAvg(ds.simPrak[0]) ?? "-"} · ketuk untuk lihat grafik</small></span></button>` : ""}
     ${cd}
     <div class="tiles">
       ${tile("absen", "📍", "Absen", attToday ? "Hari ini: " + PILL[attToday.status][0] : "Belum absen hari ini", "#0ea5e9,#2563eb")}
@@ -439,7 +473,7 @@ A.ans = async el => {
 
 /* ---- Simulasi ujian ---- */
 async function pSim() {
-  const ds = await loadAll("questions", "simResults");
+  const ds = await loadAll("questions", "simResults", "simPrak");
   const pool = ds.questions.filter(q => q.mode === "simulasi");
   if (S.sim && (S.sim.phase === "run" || S.sim.phase === "saving")) return simRun();
   if (S.sim && S.sim.phase === "done") return simDone();
@@ -447,7 +481,7 @@ async function pSim() {
   const topics = topicOptions(pool), mine = [...ds.simResults].sort((a, b) => tsOf(b.at) - tsOf(a.at));
   const best = simBestOf(mine);
   const counts = [5, 10, 20, 30].filter(n => n < pool.length).concat([pool.length]).filter((v, i, a) => v > 0 && a.indexOf(v) === i);
-  return backBtn() + `<div class="card"><h2>Simulasi Ujian</h2>
+  return backBtn() + (ds.simPrak[0] ? `<button class="tile" data-act="go" data-p="simprak" style="margin-bottom:14px;min-height:0;background:linear-gradient(135deg,#0ea5e9,#4f46e5)"><span class="ic">🛠</span><span>Hasil Simulasi Praktek<br><small>Rata-rata ${spAvg(ds.simPrak[0]) ?? "-"} · ketuk untuk lihat grafik</small></span></button>` : "") + `<div class="card"><h2>Simulasi Ujian</h2>
     ${pool.length ? `<p class="small">Soal diacak dari bank simulasi (${pool.length} soal). Ada batas waktu; hasilnya hanya untuk latihan dan tidak menambah XP.</p>
       <label>Topik</label><select id="simtopic"><option>Semua</option>${topics.map(t => `<option>${esc(t)}</option>`).join("")}</select>
       <label>Jumlah soal</label><select id="simn">${counts.map(n => `<option value="${n}">${n} soal</option>`).join("")}</select>
@@ -668,12 +702,19 @@ async function pKartu(prof) {
   return `<div class="noprint">${backBtn()}</div>` + cardHtml(prof, ds, ds.attendance);
 }
 
+/* ---- Simulasi praktek (nilai dari guru) ---- */
+async function pSimPrak() {
+  const r = (await load("simPrak"))[0];
+  return `<button class="alt" data-act="go" data-p="home" style="margin-bottom:10px">← Beranda</button><div class="card"><h2>Simulasi Praktek</h2>
+    ${r ? `<div class="small" style="margin-bottom:6px">${r.date ? "Dilaksanakan " + fmtDate(r.date) : ""}</div>${spCharts(r)}${r.note ? `<p class="small">Catatan guru: ${esc(r.note)}</p>` : ""}<p class="small">Garis kuning putus-putus adalah batas nilai ${BATAS}. Ini catatan pendamping, bukan nilai rapor resmi.</p>` : '<p class="small">Hasil belum diumumkan oleh guru.</p>'}</div>`;
+}
+
 /* =================== GURU =================== */
-const TABS = [["home", "🏠 Beranda"], ["rekap", "📊 Rekap"], ["absensi", "📍 Absensi"], ["soal", "📝 Soal"], ["praktek", "🎬 Praktek"], ["tugas", "📚 Tugas"], ["logbook", "📒 Logbook"], ["kompetensi", "✅ Kompetensi"], ["ujikom", "🎓 Ujikom"], ["jadwal", "🗓 Jadwal"], ["info", "📢 Info & Backup"]];
+const TABS = [["home", "🏠 Beranda"], ["rekap", "📊 Rekap"], ["absensi", "📍 Absensi"], ["soal", "📝 Soal"], ["praktek", "🎬 Praktek"], ["tugas", "📚 Tugas"], ["logbook", "📒 Logbook"], ["kompetensi", "✅ Kompetensi"], ["ujikom", "🎓 Ujikom"], ["simprak", "🛠 Sim. Praktek"], ["jadwal", "🗓 Jadwal"], ["info", "📢 Info & Backup"]];
 async function teacherRender() {
   loading("TSM27 · Guru");
   if (S.tab === "rekap" && S.profUid) S.tab = "detail";
-  const tabs = {home: tHome, rekap: tRekap, detail: tDetail, absensi: tAbsensi, soal: tSoal, praktek: tPraktek, tugas: tTugas, logbook: tLogbook, kompetensi: tKomp, ujikom: tUjikom, jadwal: tJadwal, info: tInfo};
+  const tabs = {home: tHome, rekap: tRekap, detail: tDetail, absensi: tAbsensi, soal: tSoal, praktek: tPraktek, tugas: tTugas, logbook: tLogbook, kompetensi: tKomp, ujikom: tUjikom, simprak: tSimPrak, jadwal: tJadwal, info: tInfo};
   const html = await tabs[S.tab || "home"]();
   shell("TSM27 · Guru", `<div class="tabs noprint">${TABS.map(([k, l]) => `<button data-act="tab" data-t="${k}" class="${(S.tab === k || (S.tab === "detail" && k === "rekap")) ? "on" : ""}">${l}</button>`).join("")}</div>${html}`);
 }
@@ -705,24 +746,24 @@ async function tHome() {
 
 /* ---- Rekap & detail ---- */
 async function tRekap() {
-  const ds = await loadAll("users", "questions", "submissions", "practice", "competency", "units", "taskSubs", "simResults");
+  const ds = await loadAll("users", "questions", "submissions", "practice", "competency", "units", "taskSubs", "simResults", "simPrak");
   await teacherKeys();
   const att = await attMonth(today().slice(0, 7)), studs = studentsOf(ds), tot = totalXpOf(ds);
   const rows = studs.map(s => {
     const xp = xpFor(s.id, ds), ready = tot ? Math.round(xp / tot * 100) : 0, ac = attCounts(att.filter(a => a.uid === s.id));
     return {s, xp, ready, prak: avg(ds.practice.filter(p => p.uid === s.id && p.score != null).map(p => p.score)), tugas: avg(ds.taskSubs.filter(x => x.uid === s.id && x.score != null).map(x => x.score)),
-      sim: simBestOf(ds.simResults.filter(r => r.uid === s.id)), komp: ds.units.filter(u => ds.competency.some(c => c.uid === s.id && c.unitId === u.id && c.status === "K")).length, ac};
+      sim: simBestOf(ds.simResults.filter(r => r.uid === s.id)), spr: spAvg(ds.simPrak.find(x => x.id === s.id)), komp: ds.units.filter(u => ds.competency.some(c => c.uid === s.id && c.unitId === u.id && c.status === "K")).length, ac};
   });
-  S.csvRekap = [["Nama", "NIS", "Kelas", "Kesiapan %", "XP", "Praktek", "Tugas", "Simulasi terbaik", "Kompeten", "Hadir bln ini", "Izin", "Sakit", "Alpa"], ...rows.map(r => [r.s.name, r.s.nis, r.s.kelas, r.ready, r.xp, r.prak ?? "", r.tugas ?? "", r.sim || "", r.komp + "/" + ds.units.length, r.ac.H, r.ac.I, r.ac.S, r.ac.A])];
+  S.csvRekap = [["Nama", "NIS", "Kelas", "Kesiapan %", "XP", "Praktek", "Tugas", "Simulasi terbaik", "Sim. praktek (rata-rata)", "Kompeten", "Hadir bln ini", "Izin", "Sakit", "Alpa"], ...rows.map(r => [r.s.name, r.s.nis, r.s.kelas, r.ready, r.xp, r.prak ?? "", r.tugas ?? "", r.sim || "", r.spr ?? "", r.komp + "/" + ds.units.length, r.ac.H, r.ac.I, r.ac.S, r.ac.A])];
   return `<div class="card"><div class="item" style="border:0;padding:0"><h2>Rekap ${studs.length} murid</h2><button class="alt" data-act="csvrekap">CSV</button></div><div style="overflow-x:auto"><table>
-    <tr><th>Nama</th><th>Siap</th><th>Prak</th><th>Tgs</th><th>Sim</th><th>Komp</th><th>Hdr</th></tr>
-    ${rows.map(r => `<tr data-act="detail" data-u="${r.s.id}" style="cursor:pointer"><td>${esc(r.s.name)}<br><span class="small">${esc(r.s.kelas)}</span></td><td style="color:${r.ready < WARN_BELOW ? "#dc2626" : "#16a34a"};font-weight:700">${r.ready}%</td><td>${r.prak ?? "-"}</td><td>${r.tugas ?? "-"}</td><td>${r.sim || "-"}</td><td>${r.komp}/${ds.units.length}</td><td>${r.ac.H}</td></tr>`).join("")}</table></div>
+    <tr><th>Nama</th><th>Siap</th><th>Prak</th><th>Tgs</th><th>Sim</th><th>SPr</th><th>Komp</th><th>Hdr</th></tr>
+    ${rows.map(r => `<tr data-act="detail" data-u="${r.s.id}" style="cursor:pointer"><td>${esc(r.s.name)}<br><span class="small">${esc(r.s.kelas)}</span></td><td style="color:${r.ready < WARN_BELOW ? "#dc2626" : "#16a34a"};font-weight:700">${r.ready}%</td><td>${r.prak ?? "-"}</td><td>${r.tugas ?? "-"}</td><td>${r.sim || "-"}</td><td>${r.spr ?? "-"}</td><td>${r.komp}/${ds.units.length}</td><td>${r.ac.H}</td></tr>`).join("")}</table></div>
     <p class="small">Ketuk nama untuk melihat detail. Kehadiran = bulan ini.</p></div>`;
 }
 A.csvrekap = () => downloadCsv(S.csvRekap, "rekap-tsm27.csv");
 A.detail = el => { S.tab = "rekap"; S.profUid = el.dataset.u; render(); };
 async function tDetail() {
-  const ds = await loadAll("users", "questions", "submissions", "practice", "competency", "units", "taskSubs", "assignments", "simResults", "notes", "logbook", "ujikom");
+  const ds = await loadAll("users", "questions", "submissions", "practice", "competency", "units", "taskSubs", "assignments", "simResults", "notes", "logbook", "ujikom", "simPrak");
   await teacherKeys();
   const prof = ds.users.find(u => u.id === S.profUid), att = await attOf(S.profUid); await getSet("ujikom");
   if (!prof) { S.profUid = null; return tRekap(); }
@@ -734,6 +775,7 @@ async function tDetail() {
       ${prof.address || prof.dream ? `<div class="small" style="margin-top:8px">${esc(prof.address || "")} ${prof.dream ? "· Cita-cita: " + esc(prof.dream) : ""}</div>` : ""}</div>
     <div class="card"><h2>Kesiapan per topik</h2>${Object.entries(ts).map(([t, x]) => { const p = x.tot ? Math.round(x.got / x.tot * 100) : 0; return `<div class="item"><span>${esc(t)}</span><b>${p}%</b></div>`; }).join("") || '<span class="small">Belum ada soal.</span>'}
       <h3>Simulasi ujian</h3>${sims.slice(0, 5).map(r => `<div class="item"><span>${tsOf(r.at) ? new Date(tsOf(r.at) * 1000).toLocaleDateString("id-ID") : ""} · ${esc(r.topic)} (${r.total} soal)</span><b>${simScoreOf(r) ?? "-"}</b></div>`).join("") || '<span class="small">Belum pernah.</span>'}</div>
+    ${(() => { const sp = ds.simPrak.find(x => x.id === prof.id); return sp ? `<div class="card"><h2>Simulasi praktek${sp.published ? "" : " (belum diumumkan)"}</h2>${spCharts(sp)}</div>` : ""; })()}
     <div class="card noprint"><h2>Catatan guru</h2><p class="small">Secara bawaan hanya terlihat olehmu. Centang "Bagikan" supaya murid ini (dan hanya dia) bisa membacanya.</p><textarea id="ntext" rows="2" placeholder="Mis. perlu dibimbing soal rem"></textarea>
       <label style="display:flex;align-items:center;gap:8px;margin:2px 0 8px"><input id="nshare" type="checkbox" style="width:auto;margin:0"> Bagikan ke ${esc((prof.name || "").split(" ")[0])} (murid ini bisa membaca)</label><button data-act="noteadd" data-u="${prof.id}">Simpan catatan</button>
       ${nts.map(n => `<div class="item"><span>${esc(n.text)}<br><span class="small">${tsOf(n.at) ? new Date(tsOf(n.at) * 1000).toLocaleDateString("id-ID") : ""}</span> ${n.shared ? '<span class="tag">Dibagikan ke murid</span>' : '<span class="tag" style="background:#e5e7eb;color:#374151">Pribadi</span>'}</span><span style="display:flex;flex-direction:column;gap:4px"><button class="alt" data-act="noteshare" data-id="${n.id}" data-s="${n.shared ? 0 : 1}">${n.shared ? "Tarik" : "Bagikan"}</button><button class="alt" data-act="notedel" data-id="${n.id}">Hapus</button></span></div>`).join("")}</div>
@@ -928,7 +970,7 @@ A.annadd = async () => { if (!val("atext")) return; await addDoc(collection(db, 
 A.anndel = async el => { await deleteDoc(doc(db, "announcements", el.dataset.id)); pending("announcements"); render(); };
 A.backup = async () => {
   const msg = $i("bkmsg"); msg.textContent = "Mengumpulkan data… (membaca semua koleksi)";
-  const names = ["users", "questions", "keys", "submissions", "practice", "units", "competency", "announcements", "settings", "attendance", "leaves", "logbook", "assignments", "taskSubs", "schedule", "notes", "simResults", "ujikom"], out = {exportedAt: new Date().toISOString()};
+  const names = ["users", "questions", "keys", "submissions", "practice", "units", "competency", "announcements", "settings", "attendance", "leaves", "logbook", "assignments", "taskSubs", "schedule", "notes", "simResults", "ujikom", "simPrak"], out = {exportedAt: new Date().toISOString()};
   for (const n of names) out[n] = await list(collection(db, n));
   downloadFile(JSON.stringify(out, null, 1), "backup-tsm27-" + today() + ".json", "application/json");
   msg.textContent = "Selesai: " + names.map(n => n + " " + out[n].length).join(", ");
@@ -997,6 +1039,40 @@ A.gphoto = async el => {
 };
 
 A.noteshare = async el => { await updateDoc(doc(db, "notes", el.dataset.id), {shared: el.dataset.s === "1"}); pending("notes"); const y = window.scrollY; await render(); window.scrollTo(0, y); };
+
+/* ---- Simulasi praktek: input nilai 4 pekerjaan ---- */
+async function tSimPrak() {
+  const ds = await loadAll("users", "simPrak"), st = await getSet("simprak") || {}, studs = studentsOf(ds), by = Object.fromEntries(ds.simPrak.map(x => [x.id, x]));
+  const np = ds.simPrak.filter(x => !x.published).length;
+  const cls = JOBS.map(([k, , s]) => { const v = ds.simPrak.map(r => spVals(r)[JOBS.findIndex(j => j[0] === k)]).filter(x => x != null); return {l: s, v: v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length * 10) / 10 : null, n: v.length}; });
+  S.csvSpr = [["Nama", "Kelas", ...JOBS.map(j => j[1]), "Rata-rata", "Tanggal", "Diumumkan"], ...studs.map(s => { const x = by[s.id]; return [s.name, s.kelas, ...spVals(x).map(v => v ?? ""), spAvg(x) ?? "", (x && x.date) || "", x ? (x.published ? "ya" : "tidak") : ""]; })];
+  const weakest = cls.filter(c => c.v != null).sort((a, b) => a.v - b.v)[0];
+  return `<div class="card"><div class="item" style="border:0;padding:0"><h2>Simulasi praktek</h2><button class="alt" data-act="csvspr">CSV</button></div>
+    <p class="small">Isi nilai 0-100 tiap pekerjaan. Kolom boleh dikosongkan, rata-rata dihitung dari yang terisi. Murid baru melihat setelah kamu tekan Umumkan. Batas nilai ${BATAS}.</p>
+    <label>Tanggal pelaksanaan</label><input id="spdate" type="date" value="${esc(st.date || today())}">
+    ${np ? `<button class="green" data-act="sprall" style="width:100%">Umumkan semua yang sudah diisi (${np})</button>` : ""}</div>
+    <div class="card"><h2>Rata-rata kelas per pekerjaan</h2>${barSvg(cls)}<p class="small">${weakest ? `Garis kuning = batas ${BATAS}. Paling lemah: <b>${esc(JOBS[cls.indexOf(weakest)][1])}</b> (rata-rata ${weakest.v}, ${weakest.n} murid dinilai).` : "Belum ada nilai."}</p></div>
+    ${studs.map(s => { const x = by[s.id], v = spVals(x), a = spAvg(x);
+      return `<div class="card"><div class="item" style="border:0;padding:0"><b>${esc(s.name)}</b><span>${x ? `<b style="color:${a != null && a < BATAS ? "#dc2626" : "#16a34a"}">${a ?? "-"}</b> <span class="small">${x.published ? "✓ diumumkan" : "(draf)"}</span>` : pill("N")}</span></div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">${JOBS.map(([k, , sh], i) => `<div><label>${esc(sh)}</label><input id="sp_${s.id}_${k}" type="number" min="0" max="100" inputmode="numeric" value="${v[i] ?? ""}"></div>`).join("")}</div>
+      <input id="spn_${s.id}" placeholder="Catatan (opsional)" value="${esc((x && x.note) || "")}">
+      <div class="row2"><button class="alt" data-act="sprsave" data-u="${s.id}" data-p="0">Simpan draf</button><button data-act="sprsave" data-u="${s.id}" data-p="1">Simpan &amp; umumkan</button></div></div>`; }).join("") || empty("Belum ada murid.")}`;
+}
+A.csvspr = () => downloadCsv(S.csvSpr, "simulasi-praktek.csv");
+A.sprsave = async el => {
+  const u = el.dataset.u, scores = {};
+  for (const [k] of JOBS) { const raw = $i(`sp_${u}_${k}`).value; if (raw === "") { scores[k] = null; continue; } const n = +raw; if (isNaN(n) || n < 0 || n > 100) return alert("Nilai harus 0-100."); scores[k] = n; }
+  if (Object.values(scores).every(x => x == null)) return alert("Isi minimal satu nilai.");
+  const date = val("spdate") || today();
+  await setDoc(doc(db, "simPrak", u), {uid: u, scores, date, note: val("spn_" + u), published: el.dataset.p === "1", at: serverTimestamp()});
+  await setDoc(doc(db, "settings", "simprak"), {date}); delete cache["set:simprak"];
+  pending("simPrak"); toast(el.dataset.p === "1" ? "Diumumkan ke murid" : "Draf tersimpan"); const y = window.scrollY; await render(); window.scrollTo(0, y);
+};
+A.sprall = async () => {
+  if (!confirm("Umumkan semua nilai yang sudah diisi ke murid masing-masing?")) return;
+  for (const x of (await load("simPrak")).filter(x => !x.published)) await updateDoc(doc(db, "simPrak", x.id), {published: true});
+  pending("simPrak"); toast("Semua diumumkan"); render();
+};
 
 </script>
 </body>
