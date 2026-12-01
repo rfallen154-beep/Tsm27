@@ -91,6 +91,7 @@ const firebaseConfig = {
   appId: "1:700466407526:web:fac1c73fe625181b0925a7"
 };
 const TEACHER_EMAILS = ["rfallen154@gmail.com"]; // harus sama dengan di firestore.rules
+
 const TEACHER_NAME = "Pak Ray";
 const XP_PER_LEVEL = 100;
 const BATAS = 78; // batas nilai simulasi praktek
@@ -282,12 +283,12 @@ const simScoreOf = r => { if (r.score != null) return r.score; if (!r.qids || !r
 const simBestOf = rs => rs.reduce((m, r) => Math.max(m, simScoreOf(r) || 0), 0);
 const spVals = (r, jobs = JOBS) => jobs.map(([k]) => r && r.scores && r.scores[k] != null && r.scores[k] !== "" ? +r.scores[k] : null);
 const spAvg = (r, jobs = JOBS) => { const v = spVals(r, jobs).filter(x => x != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length * 10) / 10 : null; };
-function barSvg(vals) { // vals: [{l, v}] v bisa null
+function barSvg(vals, line = BATAS) { // vals: [{l, v}] v bisa null
   const W = 320, H = 200, top = 24, bot = 40, left = 10, bw = 50, gap = (W - left * 2 - bw * vals.length) / (vals.length - 1 || 1), ph = H - top - bot, y = v => top + ph - ph * v / 100;
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Grafik batang nilai">
     <line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="#cbd5e1"/>
-    <line x1="0" x2="${W}" y1="${y(BATAS)}" y2="${y(BATAS)}" stroke="#f59e0b" stroke-dasharray="4 3"/>
-    ${vals.map((b, i) => { const x = left + i * (bw + gap), v = b.v == null ? 0 : b.v, col = b.v == null ? "#e5e7eb" : b.v < BATAS ? "#dc2626" : "#16a34a";
+    ${line == null ? "" : `<line x1="0" x2="${W}" y1="${y(line)}" y2="${y(line)}" stroke="#f59e0b" stroke-dasharray="4 3"/>`}
+    ${vals.map((b, i) => { const x = left + i * (bw + gap), v = b.v == null ? 0 : b.v, col = b.v == null ? "#e5e7eb" : line == null ? "#6366f1" : b.v < BATAS ? "#dc2626" : "#16a34a";
       return `<rect x="${x}" y="${y(v)}" width="${bw}" height="${Math.max(0, y(0) - y(v))}" rx="4" fill="${col}"/><text x="${x + bw / 2}" y="${y(v) - 4}" text-anchor="middle" font-size="12" font-weight="700" fill="#111">${b.v == null ? "-" : b.v}</text>
       <text x="${x + bw / 2}" y="${H - 22}" text-anchor="middle" font-size="10" fill="#374151">${esc(b.l)}</text>`; }).join("")}</svg>`;
 }
@@ -828,11 +829,11 @@ async function pPackPrak() {
 }
 
 /* =================== GURU =================== */
-const TABS = [["home", "🏠 Beranda"], ["rekap", "📊 Rekap"], ["absensi", "📍 Absensi"], ["soal", "📝 Soal"], ["praktek", "🎬 Praktek"], ["tugas", "📚 Tugas"], ["logbook", "📒 Logbook"], ["kompetensi", "✅ Kompetensi"], ["ujikom", "🎓 Ujikom"], ["paket", "🧪 Paket Simulasi"], ["simprak", "🛠 Sim. Praktek (awal)"], ["jadwal", "🗓 Jadwal"], ["info", "📢 Info & Backup"]];
+const TABS = [["home", "🏠 Beranda"], ["rekap", "📊 Rekap"], ["indikator", "📈 Indikator"], ["absensi", "📍 Absensi"], ["soal", "📝 Soal"], ["praktek", "🎬 Praktek"], ["tugas", "📚 Tugas"], ["logbook", "📒 Logbook"], ["kompetensi", "✅ Kompetensi"], ["ujikom", "🎓 Ujikom"], ["paket", "🧪 Paket Simulasi"], ["simprak", "🛠 Sim. Praktek (awal)"], ["jadwal", "🗓 Jadwal"], ["info", "📢 Info & Backup"]];
 async function teacherRender() {
   loading("TSM27 · Guru");
   if (S.tab === "rekap" && S.profUid) S.tab = "detail";
-  const tabs = {home: tHome, rekap: tRekap, detail: tDetail, absensi: tAbsensi, soal: tSoal, praktek: tPraktek, tugas: tTugas, logbook: tLogbook, kompetensi: tKomp, ujikom: tUjikom, simprak: tSimPrak, paket: tPaket, jadwal: tJadwal, info: tInfo};
+  const tabs = {home: tHome, rekap: tRekap, detail: tDetail, absensi: tAbsensi, soal: tSoal, praktek: tPraktek, tugas: tTugas, logbook: tLogbook, kompetensi: tKomp, ujikom: tUjikom, simprak: tSimPrak, paket: tPaket, indikator: tIndikator, jadwal: tJadwal, info: tInfo};
   const html = await tabs[S.tab || "home"]();
   shell("TSM27 · Guru", `<div class="tabs noprint">${TABS.map(([k, l]) => `<button data-act="tab" data-t="${k}" class="${(S.tab === k || (S.tab === "detail" && k === "rekap")) ? "on" : ""}">${l}</button>`).join("")}</div>${html}`);
 }
@@ -1306,6 +1307,61 @@ A.pcall = async el => {
 };
 
 A.pkkeys = async el => { await updateDoc(doc(db, "packs", el.dataset.id), {keysOpen: el.dataset.o === "1"}); pending("packs"); toast(el.dataset.o === "1" ? "Kunci dibuka untuk murid" : "Dikunci"); const y = window.scrollY; await render(); window.scrollTo(0, y); };
+
+/* =================== INDIKATOR KELULUSAN (khusus guru, dihitung di aplikasi, tidak disimpan per murid) =================== */
+const INDEF = {batas: 78, teori: 60, komp: 70, hadirMin: 80, hadirRisk: 70, mulai: "2026-07-01"};
+const ST = {hijau: ["Siap", "#16a34a", "#dcfce7"], kuning: ["Perlu bimbingan", "#b45309", "#fef3c7"], merah: ["Berisiko", "#dc2626", "#fee2e2"], abu: ["Data belum cukup", "#6b7280", "#f3f4f6"]};
+async function tIndikator() {
+  const ds = await loadAll("users", "questions", "submissions", "units", "competency", "taskSubs", "simPrak", "packs", "pracScores", "attempts");
+  await teacherKeys();
+  const cfg = {...INDEF, ...(await getSet("indikator") || {})}, t0 = today(), months = [];
+  for (let [y, m] = cfg.mulai.slice(0, 7).split("-").map(Number); y * 12 + m <= +t0.slice(0, 4) * 12 + +t0.slice(5, 7); m++) { if (m > 12) { m = 1; y++; } months.push(y + "-" + String(m).padStart(2, "0")); }
+  const att = (await Promise.all([...new Set(months)].map(attMonth))).flat().filter(a => a.date >= cfg.mulai && a.date <= t0);
+  const days = [...new Set(att.map(a => a.date))], studs = studentsOf(ds), tot = totalXpOf(ds);
+  const qByPack = {}; ds.questions.filter(q => q.packId).forEach(q => (qByPack[q.packId] = qByPack[q.packId] || {})[q.id] = q);
+  const mean = a => { const v = a.filter(x => x != null); return v.length ? Math.round(v.reduce((x, y) => x + y, 0) / v.length * 10) / 10 : null; };
+  const rows = studs.map(s => {
+    const teori = tot ? Math.round(xpFor(s.id, ds) / tot * 100) : null;
+    const praktek = mean([spAvg(ds.simPrak.find(r => r.id === s.id)), ...ds.pracScores.filter(r => r.uid === s.id).map(r => { const p = ds.packs.find(x => x.id === r.packId); return p ? spAvg(r, jobsOf(p)) : null; })]);
+    const tugas = mean(ds.taskSubs.filter(x => x.uid === s.id && x.score != null).map(x => +x.score));
+    const ujian = mean(ds.attempts.filter(a => a.uid === s.id && a.status !== "berjalan").map(a => { const sc = examScore(qByPack[a.packId] || {}, a.qids || [], a.ans || []); return sc ? sc.total : null; }));
+    const kc = ds.competency.filter(c => c.uid === s.id), komp = ds.units.length && kc.length ? Math.round(kc.filter(c => c.status === "K").length / ds.units.length * 100) : null;
+    const mine = att.filter(a => a.uid === s.id), H = mine.filter(a => a.status === "H").length, exc = mine.filter(a => a.status === "I" || a.status === "S").length, A = mine.filter(a => a.status === "A").length;
+    const den = days.length - exc, hadir = days.length && den > 0 ? Math.round(H / den * 100) : null, missing = days.length - new Set(mine.map(a => a.date)).size;
+    const low = [], note = [];
+    const chk = (v, lim, name) => { if (v != null && v < lim) low.push(`${name} ${v} (di bawah ${lim})`); };
+    chk(teori, cfg.teori, "Kesiapan teori"); chk(praktek, cfg.batas, "Simulasi praktek"); chk(tugas, cfg.batas, "Tugas"); chk(ujian, cfg.batas, "Simulasi ujian"); chk(komp, cfg.komp, "Kompetensi");
+    const dataN = [teori, praktek, tugas, ujian, komp].filter(x => x != null).length;
+    const hadirLow = hadir != null && hadir < cfg.hadirRisk, hadirWarn = hadir != null && hadir < cfg.hadirMin;
+    if (hadirWarn) low.push(`Kehadiran ${hadir}% (di bawah ${hadirLow ? cfg.hadirRisk : cfg.hadirMin}%)`);
+    if (missing > 0) note.push(`${missing} hari belum ada catatan absen`);
+    const status = dataN < 2 ? "abu" : (low.filter(x => !x.startsWith("Kehadiran")).length >= 2 || hadirLow) ? "merah" : low.length ? "kuning" : "hijau";
+    return {s, teori, praktek, tugas, ujian, komp, hadir, missing, low, note, status, dataN};
+  });
+  const order = {merah: 0, kuning: 1, abu: 2, hijau: 3}; rows.sort((a, b) => order[a.status] - order[b.status] || a.s.name.localeCompare(b.s.name));
+  const cnt = k => rows.filter(r => r.status === k).length, n = rows.length || 1;
+  const comp = [["Teori", "teori"], ["Praktek", "praktek"], ["Tugas", "tugas"], ["Ujian", "ujian"], ["Komp.", "komp"], ["Hadir", "hadir"]];
+  const avgBars = comp.map(([l, k]) => ({l, v: mean(rows.map(r => r[k])) == null ? null : Math.round(mean(rows.map(r => r[k])))}));
+  S.csvInd = [["Nama", "Status", "Teori %", "Simulasi praktek", "Tugas", "Simulasi ujian", "Kompetensi %", "Kehadiran %", "Hari belum tercatat", "Catatan"], ...rows.map(r => [r.s.name, ST[r.status][0], r.teori ?? "", r.praktek ?? "", r.tugas ?? "", r.ujian ?? "", r.komp ?? "", r.hadir ?? "", r.missing, r.low.concat(r.note).join("; ")])];
+  const f = (id, label, v, type = "number") => `<div><label>${label}</label><input id="${id}" type="${type}" value="${esc(v)}"></div>`;
+  return `<div class="card"><div class="item" style="border:0;padding:0"><h2>Indikator kelulusan</h2><button class="alt" data-act="csvind">CSV</button></div>
+    <p class="small">Perkiraan untuk membantumu menentukan siapa yang perlu dibimbing lebih dulu. <b>Bukan keputusan kelulusan</b>, dan hanya terlihat olehmu. Komponen tanpa data ditandai "-" dan tidak dianggap nol.</p>
+    <div style="display:flex;height:22px;border-radius:11px;overflow:hidden;margin:8px 0">${["merah", "kuning", "abu", "hijau"].map(k => cnt(k) ? `<div style="width:${cnt(k) / n * 100}%;background:${ST[k][1]}" title="${ST[k][0]}"></div>` : "").join("")}</div>
+    <div class="statgrid" style="margin:0">${["hijau", "kuning", "merah", "abu"].map(k => `<div class="stat" style="box-shadow:none;background:${ST[k][2]}"><b style="color:${ST[k][1]}">${cnt(k)}</b>${ST[k][0]}</div>`).join("")}</div></div>
+    <div class="card"><h2>Rata-rata kelas per komponen</h2>${barSvg(avgBars, null)}<p class="small">Angka dalam persen atau nilai 0-100. Teori = kesiapan, Komp. = persen unit kompeten, Hadir = persen kehadiran.</p></div>
+    ${rows.map(r => `<div class="card" style="border-left:5px solid ${ST[r.status][1]};cursor:pointer" data-act="detail" data-u="${r.s.id}"><div class="item" style="border:0;padding:0;align-items:center"><b>${esc(r.s.name)}</b><span class="pill" style="background:${ST[r.status][2]};color:${ST[r.status][1]}">${ST[r.status][0]}</span></div>
+      <div class="small" style="margin-top:4px">Teori ${r.teori ?? "-"} · Praktek ${r.praktek ?? "-"} · Tugas ${r.tugas ?? "-"} · Ujian ${r.ujian ?? "-"} · Komp ${r.komp ?? "-"} · Hadir ${r.hadir ?? "-"}</div>
+      ${r.low.length ? `<div class="small" style="color:#b91c1c;margin-top:4px">${r.low.map(esc).join(" · ")}</div>` : ""}${r.note.length ? `<div class="small" style="color:#6b7280">${r.note.map(esc).join(" · ")}</div>` : ""}</div>`).join("") || empty("Belum ada murid.")}
+    <div class="card"><h2>Aturan penentu status</h2><p class="small"><b>Berisiko:</b> dua komponen atau lebih di bawah batasnya, atau kehadiran di bawah batas berisiko. <b>Perlu bimbingan:</b> ada satu komponen atau kehadiran di bawah batasnya. <b>Siap:</b> semua komponen yang ada datanya di atas batas. <b>Data belum cukup:</b> kurang dari dua komponen yang punya data. Kehadiran = hari hadir dibagi hari belajar, tanpa hari izin dan sakit. Hari belajar = tanggal yang punya catatan absen siapa pun sejak tanggal mulai. Murid yang lupa absen terhitung belum hadir sampai kamu melengkapinya di tab Absensi.</p>
+      <div class="row2">${f("ib", "Batas nilai", cfg.batas)}${f("it", "Batas kesiapan teori %", cfg.teori)}</div><div class="row2">${f("ik", "Batas kompetensi %", cfg.komp)}${f("ihm", "Kehadiran minimal %", cfg.hadirMin)}</div>
+      <div class="row2">${f("ihr", "Kehadiran berisiko di bawah %", cfg.hadirRisk)}${f("im", "Mulai dihitung", cfg.mulai, "date")}</div><button data-act="indsave">Simpan aturan</button></div>`;
+}
+A.csvind = () => downloadCsv(S.csvInd, "indikator-kelulusan.csv");
+A.indsave = async () => {
+  const v = id => +val(id), cfg = {batas: v("ib"), teori: v("it"), komp: v("ik"), hadirMin: v("ihm"), hadirRisk: v("ihr"), mulai: val("im") || INDEF.mulai};
+  if ([cfg.batas, cfg.teori, cfg.komp, cfg.hadirMin, cfg.hadirRisk].some(x => isNaN(x) || x < 0 || x > 100)) return alert("Semua batas harus 0-100.");
+  await setDoc(doc(db, "settings", "indikator"), cfg); delete cache["set:indikator"]; toast("Aturan tersimpan"); render();
+};
 
 </script>
 </body>
