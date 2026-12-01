@@ -203,7 +203,8 @@ const SRC = {
   leaves: () => isTeacher ? collection(db, "leaves") : ownQ("leaves"),
   taskSubs: () => isTeacher ? collection(db, "taskSubs") : ownQ("taskSubs"),
   simResults: () => isTeacher ? collection(db, "simResults") : ownQ("simResults"),
-  attendance: () => ownQ("attendance")
+  attendance: () => ownQ("attendance"),
+  grades: () => collection(db, "grades"), remedReq: () => isTeacher ? collection(db, "remedReq") : ownQ("remedReq")
 };
 const load = async (n, force) => {
   if (n === "simPrak" && !isTeacher) { if (force || !cache[n]) { try { const d = await getDoc(doc(db, "simPrak", me.uid)); cache[n] = d.exists() ? [{id: d.id, ...d.data()}] : []; } catch (e) { cache[n] = []; } } return cache[n]; }
@@ -406,7 +407,7 @@ async function studentRender() {
   loading("TSM27");
   const prof = await ensureProfile();
   if (!prof.nis || !prof.kelas) S.page = "profil";
-  const pages = {home: pHome, soal: pSoal, simulasi: pSim, simprak: pSimPrak, ujian: pExam, prakpack: pPackPrak, praktek: pPraktek, tugas: pTugas, logbook: pLogbook, izin: pIzin, absen: pAbsen, jadwal: pJadwal, kompetensi: pKomp, profil: pProfil, kartu: pKartu};
+  const pages = {home: pHome, soal: pSoal, simulasi: pSim, simprak: pSimPrak, ujian: pExam, prakpack: pPackPrak, praktek: pPraktek, tugas: pTugas, logbook: pLogbook, izin: pIzin, remed: pRemed, absen: pAbsen, jadwal: pJadwal, kompetensi: pKomp, profil: pProfil, kartu: pKartu};
   const html = await (pages[S.page] || pHome)(prof);
   shell(esc((prof.name || me.displayName || "Murid").split(" ")[0]), html, sNav());
 }
@@ -452,6 +453,7 @@ async function pHome(prof) {
       ${tile("kompetensi", "✅", "Kompetensi", kompDone + " dari " + ds.units.length + " tuntas", "#6366f1,#4338ca")}
       ${tile("jadwal", "🗓", "Jadwal", nextEv ? esc(nextEv.title) + " · " + fmtShort(nextEv.date) : "Belum ada jadwal", "#ec4899,#be185d")}
       ${tile("izin", "✉️", "Izin / Sakit", "Ajukan keterangan", "#64748b,#475569")}
+      ${tile("remed", "🔁", "Remedial", "Ajukan perbaikan nilai", "#a855f7,#7e22ce")}
       ${tile("kartu", "🎓", "Kartu Hasil", "Ringkasan & cetak", "#f97316,#ea580c")}
     </div>
     ${anns.length ? `<h2>Pengumuman</h2>${anns.map(a => `<div class="card"><div class="small">${tsOf(a.createdAt) ? new Date(tsOf(a.createdAt) * 1000).toLocaleDateString("id-ID") : ""}</div>${esc(a.text)}</div>`).join("")}` : ""}`;
@@ -645,6 +647,21 @@ A.lvsend = async () => {
   inval("leaves"); toast("Pengajuan terkirim"); render();
 };
 A.lvdel = async el => { if (!confirm("Batalkan pengajuan ini?")) return; await deleteDoc(doc(db, "leaves", el.dataset.id)); inval("leaves"); render(); };
+
+/* ---- Pengajuan remedial ---- */
+async function pRemed(prof) {
+  S.remName = prof.name || "";
+  const ds = await loadAll("remedReq");
+  return backBtn() + `<div class="card"><h2>Ajukan Remedial</h2><p class="small">Tulis penilaian mana yang ingin diperbaiki. Guru yang memutuskan dan membalas di sini.</p>
+    <input id="rmsub" placeholder="Penilaian, mis. Ulangan 2 atau PTS"><textarea id="rmreason" rows="3" placeholder="Alasan (opsional)"></textarea><button data-act="rmsend">Kirim Pengajuan</button></div>
+    <h2>Pengajuanku</h2>${[...ds.remedReq].sort((a, b) => tsOf(b.at) - tsOf(a.at)).map(r => `<div class="card"><div class="item" style="border:0;padding:0"><b>${esc(r.subject)}</b>${pill(r.status)}</div>${r.reason ? `<p class="small">${esc(r.reason)}</p>` : ""}${r.reply ? `<p><b>Balasan guru:</b> ${esc(r.reply)}</p>` : ""}${r.status === "menunggu" ? `<button class="alt" data-act="rmdel" data-id="${r.id}">Batalkan</button>` : ""}</div>`).join("") || '<div class="card small">Belum ada pengajuan.</div>'}`;
+}
+A.rmsend = async () => {
+  const subject = val("rmsub"); if (!subject) return alert("Isi penilaian yang ingin diperbaiki.");
+  await addDoc(collection(db, "remedReq"), {uid: me.uid, name: S.remName || me.displayName || "", subject, reason: val("rmreason"), status: "menunggu", at: serverTimestamp()});
+  inval("remedReq"); toast("Pengajuan terkirim"); render();
+};
+A.rmdel = async el => { if (!confirm("Batalkan pengajuan ini?")) return; await deleteDoc(doc(db, "remedReq", el.dataset.id)); inval("remedReq"); render(); };
 
 /* ---- Absen GPS ---- */
 async function pAbsen() {
@@ -842,11 +859,11 @@ async function pPackPrak() {
 }
 
 /* =================== GURU =================== */
-const TABS = [["home", "🏠 Beranda"], ["rekap", "📊 Rekap"], ["indikator", "📈 Indikator"], ["absensi", "📍 Absensi"], ["soal", "📝 Soal"], ["praktek", "🎬 Praktek"], ["tugas", "📚 Tugas"], ["logbook", "📒 Logbook"], ["kompetensi", "✅ Kompetensi"], ["ujikom", "🎓 Ujikom"], ["paket", "🧪 Paket Simulasi"], ["simprak", "🛠 Sim. Praktek (awal)"], ["jadwal", "🗓 Jadwal"], ["info", "📢 Info & Backup"]];
+const TABS = [["home", "🏠 Beranda"], ["rekap", "📊 Rekap"], ["indikator", "📈 Indikator"], ["nilai", "🧮 Nilai"], ["absensi", "📍 Absensi"], ["soal", "📝 Soal"], ["praktek", "🎬 Praktek"], ["tugas", "📚 Tugas"], ["logbook", "📒 Logbook"], ["kompetensi", "✅ Kompetensi"], ["ujikom", "🎓 Ujikom"], ["paket", "🧪 Paket Simulasi"], ["simprak", "🛠 Sim. Praktek (awal)"], ["jadwal", "🗓 Jadwal"], ["info", "📢 Info & Backup"]];
 async function teacherRender() {
   loading("TSM27 · Guru");
   if (S.tab === "rekap" && S.profUid) S.tab = "detail";
-  const tabs = {home: tHome, rekap: tRekap, detail: tDetail, absensi: tAbsensi, soal: tSoal, praktek: tPraktek, tugas: tTugas, logbook: tLogbook, kompetensi: tKomp, ujikom: tUjikom, simprak: tSimPrak, paket: tPaket, indikator: tIndikator, jadwal: tJadwal, info: tInfo};
+  const tabs = {home: tHome, rekap: tRekap, detail: tDetail, absensi: tAbsensi, soal: tSoal, praktek: tPraktek, tugas: tTugas, logbook: tLogbook, kompetensi: tKomp, ujikom: tUjikom, simprak: tSimPrak, paket: tPaket, indikator: tIndikator, nilai: tNilai, jadwal: tJadwal, info: tInfo};
   const html = await tabs[S.tab || "home"]();
   shell("TSM27 · Guru", `<div class="tabs noprint">${TABS.map(([k, l]) => `<button data-act="tab" data-t="${k}" class="${(S.tab === k || (S.tab === "detail" && k === "rekap")) ? "on" : ""}">${l}</button>`).join("")}</div>${html}`);
 }
@@ -1106,7 +1123,7 @@ A.annadd = async () => { if (!val("atext")) return; await addDoc(collection(db, 
 A.anndel = async el => { await deleteDoc(doc(db, "announcements", el.dataset.id)); pending("announcements"); render(); };
 A.backup = async () => {
   const msg = $i("bkmsg"); msg.textContent = "Mengumpulkan data… (membaca semua koleksi)";
-  const names = ["users", "questions", "keys", "submissions", "practice", "units", "competency", "announcements", "settings", "attendance", "leaves", "logbook", "assignments", "taskSubs", "schedule", "notes", "simResults", "ujikom", "simPrak", "packs", "attempts", "pracScores"], out = {exportedAt: new Date().toISOString()};
+  const names = ["users", "questions", "keys", "submissions", "practice", "units", "competency", "announcements", "settings", "attendance", "leaves", "logbook", "assignments", "taskSubs", "schedule", "notes", "simResults", "ujikom", "simPrak", "packs", "attempts", "pracScores", "grades", "remedReq"], out = {exportedAt: new Date().toISOString()};
   for (const n of names) out[n] = await list(collection(db, n));
   downloadFile(JSON.stringify(out, null, 1), "backup-tsm27-" + today() + ".json", "application/json");
   msg.textContent = "Selesai: " + names.map(n => n + " " + out[n].length).join(", ");
@@ -1374,6 +1391,104 @@ A.indsave = async () => {
   const v = id => +val(id), cfg = {batas: v("ib"), teori: v("it"), komp: v("ik"), hadirMin: v("ihm"), hadirRisk: v("ihr"), mulai: val("im") || INDEF.mulai};
   if ([cfg.batas, cfg.teori, cfg.komp, cfg.hadirMin, cfg.hadirRisk].some(x => isNaN(x) || x < 0 || x > 100)) return alert("Semua batas harus 0-100.");
   await setDoc(doc(db, "settings", "indikator"), cfg); delete cache["set:indikator"]; toast("Aturan tersimpan"); render();
+};
+/* =================== NILAI RAPOR (khusus guru): harian, job, ujian, sikap, remedial, nilai akhir =================== */
+const NDEF = {cols: [], w: {harian: 40, pts: 30, pat: 30}, wP: 50, wK: 50, batas: 78, capRemed: true, incTugas: true, incPrak: true};
+const nCfg = async () => { const c = await getSet("nilai") || {}; return {...NDEF, ...c, w: {...NDEF.w, ...(c.w || {})}, cols: c.cols || []}; };
+const nNum = id => { const raw = $i(id) ? $i(id).value.trim() : ""; if (raw === "") return null; const n = +raw.replace(",", "."); return isNaN(n) ? NaN : n; };
+const nOk = n => n === null || (!isNaN(n) && n >= 0 && n <= 100);
+const nEff = (sc, rem, cfg) => sc == null ? null : rem == null ? sc : Math.max(sc, cfg.capRemed ? Math.min(rem, cfg.batas) : rem);
+const nMean = a => { const v = a.filter(x => x != null); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; };
+const nWmean = pairs => { const v = pairs.filter(([x]) => x != null); const wt = v.reduce((a, [, w]) => a + w, 0); return v.length && wt ? v.reduce((a, [x, w]) => a + x * w, 0) / wt : null; };
+const r1 = x => x == null ? null : Math.round(x * 10) / 10;
+const predSikap = v => v == null ? "-" : v >= 90 ? "A" : v >= 80 ? "B" : v >= 70 ? "C" : "D";
+function nilaiOf(uid, g, ds, cfg) {
+  g = g || {}; const sc = g.scores || {}, rm = g.rem || {};
+  const har = cfg.cols.filter(c => c.type === "harian").map(c => nEff(sc[c.id] ?? null, rm[c.id] ?? null, cfg));
+  const tugas = cfg.incTugas ? ds.taskSubs.filter(x => x.uid === uid && x.score != null).map(x => +x.score) : [];
+  const NH = nMean([...har, ...tugas]);
+  const jobs = cfg.cols.filter(c => c.type === "job").map(c => nEff(sc[c.id] ?? null, rm[c.id] ?? null, cfg));
+  const prk = cfg.incPrak ? [spAvg(ds.simPrak.find(r => r.id === uid)), ...ds.pracScores.filter(r => r.uid === uid).map(r => { const p = ds.packs.find(x => x.id === r.packId); return p ? spAvg(r, jobsOf(p)) : null; })] : [];
+  const K = nMean([...jobs, ...prk]);
+  const PTS = nEff(g.pts ?? null, g.ptsRem ?? null, cfg), PAT = nEff(g.pat ?? null, g.patRem ?? null, cfg);
+  const P = nWmean([[NH, cfg.w.harian], [PTS, cfg.w.pts], [PAT, cfg.w.pat]]);
+  const partialP = [NH, PTS, PAT].some(x => x == null), sikap = g.sikap ?? null;
+  const rapor = nWmean([[P, cfg.wP], [K, cfg.wK]]);
+  return {NH: r1(NH), K: r1(K), PTS: r1(PTS), PAT: r1(PAT), P: r1(P), partial: partialP || P == null || K == null, sikap, rapor: r1(rapor)};
+}
+async function tNilai() {
+  const ds = await loadAll("users", "taskSubs", "simPrak", "packs", "pracScores", "grades", "remedReq");
+  const cfg = await nCfg(), studs = studentsOf(ds), gm = Object.fromEntries(ds.grades.map(g => [g.id, g]));
+  const v = S.nv || "input", nvb = (k, l) => `<button data-act="nv" data-v="${k}" class="${v === k ? "" : "alt"}" style="padding:8px 10px">${l}</button>`;
+  const nReq = ds.remedReq.filter(r => r.status === "menunggu").length;
+  const head = `<div class="card"><h2>Nilai rapor</h2><p class="small">Hanya terlihat olehmu. Format rapor sekolah tetap kamu isi sendiri, tab ini menghitung angka P, K, Sikap dan nilai akhirnya.</p>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${nvb("input", "Harian & Job")}${nvb("uji", "Ujian & Sikap")}${nvb("req", "Remedial" + (nReq ? " (" + nReq + ")" : ""))}${nvb("akhir", "Nilai akhir")}</div></div>`;
+  const inp = (id, val) => `<input id="${id}" type="number" inputmode="decimal" min="0" max="100" value="${val ?? ""}" style="width:72px;margin:0;padding:6px">`;
+  const low = x => x != null && x < cfg.batas ? "color:#dc2626;font-weight:700" : "";
+  if (v === "input") {
+    if (!cfg.cols.find(c => c.id === S.ncol)) S.ncol = cfg.cols[0] ? cfg.cols[0].id : null;
+    const col = cfg.cols.find(c => c.id === S.ncol);
+    return head + `<div class="card"><h2>Kolom penilaian</h2><p class="small">Buat satu kolom untuk satu kali penilaian (mis. "Ulangan 1" jenis Harian, atau "Servis CVT" jenis Job). Jenis Harian masuk nilai pengetahuan (P), jenis Job masuk nilai keterampilan (K).</p>
+      <div class="row2"><input id="ncname" placeholder="Nama kolom, mis. Ulangan 1"><select id="nctype"><option value="harian">Harian (P)</option><option value="job">Job (K)</option></select></div><button data-act="ncadd">Tambah kolom</button></div>
+      ${cfg.cols.length ? `<div class="card"><label>Pilih kolom untuk diisi</label><select id="ncsel" data-chg="ncpick">${cfg.cols.map(c => `<option value="${c.id}" ${c.id === S.ncol ? "selected" : ""}>${esc(c.name)} · ${c.type === "job" ? "Job" : "Harian"}</option>`).join("")}</select>
+      <div class="small" style="margin:6px 0">Kolom "Remed" diisi kalau murid remedial. ${cfg.capRemed ? `Nilai remed paling tinggi dihitung ${cfg.batas}.` : "Nilai remed dihitung penuh."} Nilai yang diambil: yang lebih besar antara nilai asli dan remed.</div>
+      <table><tr><th>Nama</th><th>Nilai</th><th>Remed</th></tr>${studs.map(s => { const g = gm[s.id] || {}; return `<tr><td>${esc(s.name)}</td><td>${inp("g_" + s.id, (g.scores || {})[col.id])}</td><td>${inp("r_" + s.id, (g.rem || {})[col.id])}</td></tr>`; }).join("")}</table>
+      <div class="row2" style="margin-top:8px"><button data-act="ngsave">Simpan semua</button><button class="danger" data-act="ncdel">Hapus kolom ini</button></div></div>` : empty("Belum ada kolom penilaian. Tambahkan dulu di atas.")}`;
+  }
+  if (v === "uji") return head + `<div class="card"><h2>Ujian & sikap</h2><p class="small">PTS dan PAT (nilai ujian akhir) 0-100. Sikap 0-100 (A ≥ 90, B ≥ 80, C ≥ 70, D di bawahnya). Kosongkan kalau belum ada.</p>
+    <div style="overflow-x:auto"><table><tr><th>Nama</th><th>PTS</th><th>Remed PTS</th><th>PAT</th><th>Remed PAT</th><th>Sikap</th></tr>${studs.map(s => { const g = gm[s.id] || {}; return `<tr><td>${esc(s.name)}</td><td>${inp("pts_" + s.id, g.pts)}</td><td>${inp("ptsr_" + s.id, g.ptsRem)}</td><td>${inp("pat_" + s.id, g.pat)}</td><td>${inp("patr_" + s.id, g.patRem)}</td><td>${inp("sik_" + s.id, g.sikap)}</td></tr>`; }).join("")}</table></div>
+    <button style="margin-top:8px" data-act="nusave">Simpan semua</button></div>`;
+  if (v === "req") return head + `<h2>Pengajuan remedial murid</h2>${[...ds.remedReq].sort((a, b) => tsOf(b.at) - tsOf(a.at)).map(r => `<div class="card"><div class="item" style="border:0;padding:0"><b>${esc(r.name || "")}</b>${pill(r.status)}</div><div>${esc(r.subject)}</div><p class="small">${esc(r.reason || "")}</p>
+      <div class="row2"><input id="rq_${r.id}" placeholder="Balasan (opsional)" value="${esc(r.reply || "")}"><span></span></div><div class="row2" style="margin-top:6px"><button data-act="nrq" data-id="${r.id}" data-s="disetujui">Setujui</button><button class="alt" data-act="nrq" data-id="${r.id}" data-s="ditolak">Tolak</button></div></div>`).join("") || empty("Belum ada pengajuan. Murid mengajukan lewat tombol Remedial di beranda mereka.")}`;
+  const rows = studs.map(s => ({s, n: nilaiOf(s.id, gm[s.id], ds, cfg)}));
+  S.csvNilai = [["Nama", "NIS", "Rata harian+tugas", "Rata job+praktek (K)", "PTS", "PAT", "Pengetahuan (P)", "Keterampilan (K)", "Sikap", "Predikat sikap", "Nilai rapor", "Keterangan"], ...rows.map(({s, n}) => [s.name, s.nis, n.NH ?? "", n.K ?? "", n.PTS ?? "", n.PAT ?? "", n.P ?? "", n.K ?? "", n.sikap ?? "", predSikap(n.sikap), n.rapor ?? "", n.partial ? "sementara" : "lengkap"])];
+  const f = (id, l, x, t = "number") => `<div><label>${l}</label><input id="${id}" type="${t}" value="${x}"></div>`;
+  return head + `<div class="card"><div class="item" style="border:0;padding:0"><h2>Nilai akhir</h2><button class="alt" data-act="csvnilai">CSV</button></div><p class="small">Merah = di bawah ${cfg.batas}. "Sementara" = ada komponen yang belum diisi (nilai dihitung dari komponen yang sudah ada).</p>
+    <div style="overflow-x:auto"><table><tr><th>Nama</th><th>P</th><th>K</th><th>Sikap</th><th>Rapor</th></tr>${rows.map(({s, n}) => `<tr data-act="detail" data-u="${s.id}" style="cursor:pointer"><td>${esc(s.name)}${n.partial ? '<br><span class="small">sementara</span>' : ""}</td><td style="${low(n.P)}">${n.P ?? "-"}</td><td style="${low(n.K)}">${n.K ?? "-"}</td><td>${n.sikap ?? "-"} ${predSikap(n.sikap)}</td><td style="${low(n.rapor)}"><b>${n.rapor ?? "-"}</b></td></tr>`).join("")}</table></div></div>
+    <div class="card"><h2>Rumus & bobot</h2><p class="small">P = harian+tugas (${cfg.w.harian}%), PTS (${cfg.w.pts}%), PAT (${cfg.w.pat}%). K = rata-rata kolom Job${cfg.incPrak ? " dan simulasi praktek" : ""}. Nilai rapor = P (${cfg.wP}%) dan K (${cfg.wK}%). Tugas ${cfg.incTugas ? "dari menu Tugas ikut" : "tidak ikut"} dihitung sebagai nilai harian. Bobot di bawah bisa kamu ubah sesuai aturan sekolah, jumlahnya tidak harus 100.</p>
+      <div class="row2">${f("nw1", "Bobot harian+tugas", cfg.w.harian)}${f("nw2", "Bobot PTS", cfg.w.pts)}</div><div class="row2">${f("nw3", "Bobot PAT", cfg.w.pat)}${f("nwb", "Batas nilai", cfg.batas)}</div><div class="row2">${f("nwp", "Bobot P di rapor", cfg.wP)}${f("nwk", "Bobot K di rapor", cfg.wK)}</div>
+      <label><input type="checkbox" id="nwt" ${cfg.incTugas ? "checked" : ""} style="width:auto"> Nilai tugas (menu Tugas) ikut dihitung harian</label>
+      <label><input type="checkbox" id="nwr" ${cfg.incPrak ? "checked" : ""} style="width:auto"> Simulasi praktek ikut dihitung keterampilan (K)</label>
+      <label><input type="checkbox" id="nwc" ${cfg.capRemed ? "checked" : ""} style="width:auto"> Nilai remed paling tinggi sama dengan batas nilai</label>
+      <button style="margin-top:8px" data-act="nwsave">Simpan bobot</button></div>`;
+}
+A.nv = el => { S.nv = el.dataset.v; render(); };
+A.ncpick = el => { S.ncol = el.value; render(); };
+const nSaveCfg = async cfg => { await setDoc(doc(db, "settings", "nilai"), cfg); delete cache["set:nilai"]; };
+A.ncadd = async () => {
+  const name = val("ncname"); if (!name) return alert("Isi nama kolom.");
+  const cfg = await nCfg(), id = "c" + Date.now().toString(36);
+  cfg.cols.push({id, name, type: $i("nctype").value}); await nSaveCfg(cfg); S.ncol = id; toast("Kolom ditambahkan"); render();
+};
+A.ncdel = async () => {
+  if (!confirm("Hapus kolom ini dari daftar? Nilai yang sudah diisi tidak lagi dihitung.")) return;
+  const cfg = await nCfg(); cfg.cols = cfg.cols.filter(c => c.id !== S.ncol); await nSaveCfg(cfg); S.ncol = null; render();
+};
+async function nWriteGrades(mut) { // mut(uid, g) -> g baru atau null jika tidak ada perubahan
+  const ds = await loadAll("users", "grades"), gm = Object.fromEntries(ds.grades.map(g => [g.id, g]));
+  let n = 0;
+  for (const s of studentsOf(ds)) { const old = gm[s.id] || {}, g = mut(s.id, JSON.parse(JSON.stringify({scores: {}, rem: {}, ...old}))); if (g === undefined) return false; if (g && JSON.stringify(g) !== JSON.stringify({scores: {}, rem: {}, ...old})) { const {id, ...data} = g; await setDoc(doc(db, "grades", s.id), {...data, uid: s.id, at: serverTimestamp()}); n++; } }
+  inval("grades"); toast(n ? n + " murid disimpan" : "Tidak ada perubahan"); const y = window.scrollY; await render(); window.scrollTo(0, y); return true;
+}
+A.ngsave = async () => {
+  const col = S.ncol; if (!col) return;
+  const studs = (await load("users")).filter(u => !TEACHER_EMAILS.includes(u.email));
+  for (const s of studs) for (const id of ["g_", "r_"]) if (!nOk(nNum(id + s.id))) return alert("Nilai " + s.name + " harus 0-100.");
+  await nWriteGrades((uid, g) => { const a = nNum("g_" + uid), b = nNum("r_" + uid); if (a == null) delete g.scores[col]; else g.scores[col] = a; if (b == null) delete g.rem[col]; else g.rem[col] = b; return g; });
+};
+A.nusave = async () => {
+  const studs = (await load("users")).filter(u => !TEACHER_EMAILS.includes(u.email));
+  for (const s of studs) for (const id of ["pts_", "ptsr_", "pat_", "patr_", "sik_"]) if (!nOk(nNum(id + s.id))) return alert("Nilai " + s.name + " harus 0-100.");
+  await nWriteGrades((uid, g) => { const set = (k, id) => { const x = nNum(id + uid); if (x == null) delete g[k]; else g[k] = x; }; set("pts", "pts_"); set("ptsRem", "ptsr_"); set("pat", "pat_"); set("patRem", "patr_"); set("sikap", "sik_"); return g; });
+};
+A.nrq = async el => { await updateDoc(doc(db, "remedReq", el.dataset.id), {status: el.dataset.s, reply: val("rq_" + el.dataset.id)}); inval("remedReq"); toast("Tersimpan"); render(); };
+A.csvnilai = () => downloadCsv(S.csvNilai, "nilai-rapor.csv");
+A.nwsave = async () => {
+  const g = id => +val(id), cfg = await nCfg();
+  const nv = {harian: g("nw1"), pts: g("nw2"), pat: g("nw3")}, wP = g("nwp"), wK = g("nwk"), batas = g("nwb");
+  if ([...Object.values(nv), wP, wK, batas].some(x => isNaN(x) || x < 0 || x > 100) || batas === 0) return alert("Semua angka harus 0-100.");
+  if (wP + wK === 0 || nv.harian + nv.pts + nv.pat === 0) return alert("Jumlah bobot tidak boleh 0.");
+  Object.assign(cfg, {w: nv, wP, wK, batas, incTugas: $i("nwt").checked, incPrak: $i("nwr").checked, capRemed: $i("nwc").checked}); await nSaveCfg(cfg); toast("Bobot tersimpan"); render();
 };
 
 </script>
