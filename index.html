@@ -188,13 +188,13 @@ const geoErr = e => e && e.code === 1 ? "Izin lokasi ditolak. Aktifkan izin loka
 /* ---------- state, cache data, aksi ---------- */
 let me = null, isTeacher = false;
 const S = {page: "home", tab: "home", topic: "Semua", kompUid: null, profUid: null, absDate: today(), assignId: null, cardUid: null, photo: null, sim: null, simTimer: null};
-const cache = {}, keyCache = {};
+const cache = {}, keyCache = {}, expCache = {};
 const list = async q => (await getDocs(q)).docs.map(d => ({id: d.id, ...d.data()}));
 const ownQ = n => query(collection(db, n), where("uid", "==", me.uid));
 const SRC = {
   users: () => collection(db, "users"), questions: () => collection(db, "questions"), units: () => collection(db, "units"),
   announcements: () => collection(db, "announcements"), assignments: () => collection(db, "assignments"), schedule: () => collection(db, "schedule"),
-  keysAll: () => collection(db, "keys"), simPrak: () => collection(db, "simPrak"), ujikom: () => collection(db, "ujikom"), notes: () => isTeacher ? collection(db, "notes") : query(collection(db, "notes"), where("uid", "==", me.uid), where("shared", "==", true)),
+  keysAll: () => collection(db, "keys"), packs: () => collection(db, "packs"), attempts: () => isTeacher ? collection(db, "attempts") : ownQ("attempts"), pracScores: () => isTeacher ? collection(db, "pracScores") : query(collection(db, "pracScores"), where("uid", "==", me.uid), where("published", "==", true)), simPrak: () => collection(db, "simPrak"), ujikom: () => collection(db, "ujikom"), notes: () => isTeacher ? collection(db, "notes") : query(collection(db, "notes"), where("uid", "==", me.uid), where("shared", "==", true)),
   submissions: () => isTeacher ? collection(db, "submissions") : ownQ("submissions"),
   practice: () => isTeacher ? collection(db, "practice") : ownQ("practice"),
   competency: () => isTeacher ? collection(db, "competency") : ownQ("competency"),
@@ -217,9 +217,9 @@ async function attOf(uid) { const k = "attU:" + uid; if (!cache[k]) cache[k] = a
 async function getSet(id) { const k = "set:" + id; if (!(k in cache)) { const d = await getDoc(doc(db, "settings", id)); cache[k] = d.exists() ? d.data() : null; } return cache[k]; }
 async function ensureKeys(qids) {
   const miss = [...new Set(qids)].filter(q => !(q in keyCache));
-  await Promise.all(miss.map(async q => { try { const k = await getDoc(doc(db, "keys", q)); if (k.exists()) keyCache[q] = k.data().answer; } catch (e) {} }));
+  await Promise.all(miss.map(async q => { try { const k = await getDoc(doc(db, "keys", q)); if (k.exists()) { keyCache[q] = k.data().answer; expCache[q] = k.data().explain || ""; } } catch (e) {} }));
 }
-async function teacherKeys() { (await load("keysAll")).forEach(k => keyCache[k.id] = k.answer); }
+async function teacherKeys() { (await load("keysAll")).forEach(k => { keyCache[k.id] = k.answer; expCache[k.id] = k.explain || ""; }); }
 async function ensureProfile() {
   if (!cache.prof) { const d = await getDoc(doc(db, "users", me.uid)); cache.prof = {id: me.uid, ...(d.data() || {})}; }
   return cache.prof;
@@ -236,7 +236,7 @@ document.addEventListener("change", e => {
   Promise.resolve().then(() => A[el.dataset.chg](el, e)).catch(onErr);
 });
 A.logout = () => signOut(auth);
-A.refresh = () => { Object.keys(cache).forEach(k => delete cache[k]); Object.keys(keyCache).forEach(k => delete keyCache[k]); render(); toast("Data dimuat ulang"); };
+A.refresh = () => { Object.keys(cache).forEach(k => delete cache[k]); Object.keys(keyCache).forEach(k => delete keyCache[k]); Object.keys(expCache).forEach(k => delete expCache[k]); render(); toast("Data dimuat ulang"); };
 
 function shell(title, body, nav = "") {
   $.innerHTML = `<header><b>${title}</b><span style="display:flex;gap:6px;align-items:center"><button class="alt" data-act="refresh" title="Muat ulang data">⟳</button><button class="alt" data-act="logout">Keluar</button></span></header><main>${body}</main>${nav}`;
@@ -280,8 +280,8 @@ const badgesOf = c => {
 const attCounts = (att, prefix) => { const m = prefix ? att.filter(a => a.date.startsWith(prefix)) : att; const c = k => m.filter(a => a.status === k).length; return {H: c("H"), I: c("I"), S: c("S"), A: c("A")}; };
 const simScoreOf = r => { if (r.score != null) return r.score; if (!r.qids || !r.ans || !r.qids.every(q => q in keyCache)) return null; return Math.round(r.qids.filter((q, i) => keyCache[q] === r.ans[i]).length / r.qids.length * 100); };
 const simBestOf = rs => rs.reduce((m, r) => Math.max(m, simScoreOf(r) || 0), 0);
-const spVals = r => JOBS.map(([k]) => r && r.scores && r.scores[k] != null && r.scores[k] !== "" ? +r.scores[k] : null);
-const spAvg = r => { const v = spVals(r).filter(x => x != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length * 10) / 10 : null; };
+const spVals = (r, jobs = JOBS) => jobs.map(([k]) => r && r.scores && r.scores[k] != null && r.scores[k] !== "" ? +r.scores[k] : null);
+const spAvg = (r, jobs = JOBS) => { const v = spVals(r, jobs).filter(x => x != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length * 10) / 10 : null; };
 function barSvg(vals) { // vals: [{l, v}] v bisa null
   const W = 320, H = 200, top = 24, bot = 40, left = 10, bw = 50, gap = (W - left * 2 - bw * vals.length) / (vals.length - 1 || 1), ph = H - top - bot, y = v => top + ph - ph * v / 100;
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Grafik batang nilai">
@@ -302,14 +302,22 @@ function radarSvg(vals) { // vals: [{l, v}] (4 sumbu)
     <polygon points="${data}" fill="#4f46e5" fill-opacity=".25" stroke="#4f46e5" stroke-width="2"/>
     ${vals.map((b, i) => { const [x, y] = pt(i, R + 16), a = i === 1 ? "start" : i === 3 ? "end" : "middle"; return `<text x="${x}" y="${y + 3}" text-anchor="${a}" font-size="10" fill="#374151">${esc(b.l)}${b.v == null ? "" : " " + b.v}</text>`; }).join("")}</svg>`;
 }
-function spCharts(r) {
-  const v = spVals(r), vals = JOBS.map((j, i) => ({l: j[2], v: v[i]})), avgv = spAvg(r), filled = vals.filter(x => x.v != null);
+function spCharts(r, jobs = JOBS) {
+  const v = spVals(r, jobs), vals = jobs.map((j, i) => ({l: j[2], v: v[i]})), avgv = spAvg(r, jobs), filled = vals.filter(x => x.v != null);
   const weak = filled.length ? filled.reduce((m, x) => x.v < m.v ? x : m) : null, low = filled.filter(x => x.v < BATAS);
   return `<div style="font-size:30px;font-weight:800;text-align:center;color:${avgv != null && avgv < BATAS ? "#dc2626" : "#16a34a"}">${avgv ?? "-"}<span class="small" style="font-weight:400"> rata-rata</span></div>
-    <div class="row2" style="margin:6px 0">${JOBS.map((j, i) => `<div class="item" style="border:0;padding:4px 0"><span class="small">${j[1]}</span><b style="color:${v[i] != null && v[i] < BATAS ? "#dc2626" : "#111"}">${v[i] ?? "-"}</b></div>`).join("")}</div>
+    <div class="row2" style="margin:6px 0">${jobs.map((j, i) => `<div class="item" style="border:0;padding:4px 0"><span class="small">${esc(j[1])}</span><b style="color:${v[i] != null && v[i] < BATAS ? "#dc2626" : "#111"}">${v[i] ?? "-"}</b></div>`).join("")}</div>
     ${barSvg(vals)}${radarSvg(vals)}
-    ${weak ? `<p class="small" style="margin:6px 0 0">${low.length ? `Di bawah batas ${BATAS}: <b>${low.map(x => esc(x.l)).join(", ")}</b>. Paling perlu latihan: <b>${esc(JOBS[vals.indexOf(weak)][1])}</b> (${weak.v}).` : `Semua pekerjaan sudah di atas batas ${BATAS}.`}</p>` : ""}`;
+    ${weak ? `<p class="small" style="margin:6px 0 0">${low.length ? `Di bawah batas ${BATAS}: <b>${low.map(x => esc(x.l)).join(", ")}</b>. Paling perlu latihan: <b>${esc(jobs[vals.indexOf(weak)][1])}</b> (${weak.v}).` : `Semua pekerjaan sudah di atas batas ${BATAS}.`}</p>` : ""}`;
 }
+const jobsOf = p => (p.jobs || []).map(j => [j.k, j.name, j.short || j.name]);
+function examScore(qmap, qids, ans) { // null kalau kunci belum ada
+  const secs = {}; let c = 0, n = 0;
+  for (let i = 0; i < qids.length; i++) { const q = qmap[qids[i]]; if (!q) continue; if (!(qids[i] in keyCache)) return null;
+    const s = q.section || "Umum", ok = ans[i] >= 0 && ans[i] === keyCache[qids[i]]; (secs[s] = secs[s] || {c: 0, n: 0}); secs[s].n++; n++; if (ok) { secs[s].c++; c++; } }
+  return {total: n ? Math.round(c / n * 100) : 0, correct: c, n, secs: Object.entries(secs).map(([name, x]) => ({name, c: x.c, n: x.n, pct: Math.round(x.c / x.n * 100)}))};
+}
+const shortLabel = (s, m = 13) => s.length > m ? s.slice(0, m - 1) + "…" : s;
 const topicOptions = qs => [...new Set(qs.map(q => q.topic || "Umum"))].sort();
 
 /* ---------- kartu hasil (dipakai murid & guru) ---------- */
@@ -380,13 +388,13 @@ onAuthStateChanged(auth, async user => {
 const sNav = () => `<div class="nav">${[["home", "🏠", "Beranda"], ["soal", "📝", "Soal"], ["tugas", "📚", "Tugas"], ["absen", "📍", "Absen"], ["profil", "👤", "Profil"]]
   .map(([k, i, l]) => `<button data-act="go" data-p="${k}" class="${S.page === k ? "on" : ""}"><span>${i}</span>${l}</button>`).join("")}</div>`;
 const backBtn = () => `<button class="alt" data-act="go" data-p="home" style="margin-bottom:10px">← Beranda</button>`;
-A.go = el => { S.page = el.dataset.p; window.scrollTo(0, 0); render(); };
+A.go = el => { if (S.exam && S.exam.phase === "run" && el.dataset.p !== "simulasi" && el.dataset.p !== "ujian") return toast("Selesaikan ujian dulu"); S.page = el.dataset.p; window.scrollTo(0, 0); render(); };
 
 async function studentRender() {
   loading("TSM27");
   const prof = await ensureProfile();
   if (!prof.nis || !prof.kelas) S.page = "profil";
-  const pages = {home: pHome, soal: pSoal, simulasi: pSim, simprak: pSimPrak, praktek: pPraktek, tugas: pTugas, logbook: pLogbook, izin: pIzin, absen: pAbsen, jadwal: pJadwal, kompetensi: pKomp, profil: pProfil, kartu: pKartu};
+  const pages = {home: pHome, soal: pSoal, simulasi: pSim, simprak: pSimPrak, ujian: pExam, prakpack: pPackPrak, praktek: pPraktek, tugas: pTugas, logbook: pLogbook, izin: pIzin, absen: pAbsen, jadwal: pJadwal, kompetensi: pKomp, profil: pProfil, kartu: pKartu};
   const html = await (pages[S.page] || pHome)(prof);
   shell(esc((prof.name || me.displayName || "Murid").split(" ")[0]), html, sNav());
 }
@@ -454,7 +462,7 @@ async function pSoal() {
     if (s) {
       const right = keyCache[q.id] === s.choice;
       return `<div class="card">${head}<p>Jawabanmu: ${esc(q.options[s.choice])}<br><span class="${right ? "ok" : "no"}">${right ? "Benar +" + q.xp + " XP" : "Salah. Jawaban benar: " + esc(q.options[keyCache[q.id]])}</span></p>
-        ${q.explain ? `<div class="small" style="background:#f9fafb;border-radius:8px;padding:8px"><b>Pembahasan:</b> ${esc(q.explain)}</div>` : ""}</div>`;
+        ${(expCache[q.id] || q.explain) ? `<div class="small" style="background:#f9fafb;border-radius:8px;padding:8px"><b>Pembahasan:</b> ${esc(expCache[q.id] || q.explain)}</div>` : ""}</div>`;
     }
     return `<div class="card">${head}${q.options.map((o, i) => `<button class="opt" data-act="ans" data-q="${q.id}" data-c="${i}">${esc(o)}</button>`).join("")}</div>`;
   }).join("") || `<div class="card small">Belum ada soal.</div>`;
@@ -473,16 +481,17 @@ A.ans = async el => {
 
 /* ---- Simulasi ujian ---- */
 async function pSim() {
-  const ds = await loadAll("questions", "simResults", "simPrak");
-  const pool = ds.questions.filter(q => q.mode === "simulasi");
+  if (S.exam && S.exam.phase === "run") return examRun();
+  const ds = await loadAll("questions", "simResults", "simPrak", "packs", "attempts", "pracScores");
+  const pool = ds.questions.filter(q => q.mode === "simulasi" && !q.packId);
   if (S.sim && (S.sim.phase === "run" || S.sim.phase === "saving")) return simRun();
   if (S.sim && S.sim.phase === "done") return simDone();
   await ensureKeys(ds.simResults.filter(r => r.score == null).flatMap(r => r.qids || []));
   const topics = topicOptions(pool), mine = [...ds.simResults].sort((a, b) => tsOf(b.at) - tsOf(a.at));
   const best = simBestOf(mine);
   const counts = [5, 10, 20, 30].filter(n => n < pool.length).concat([pool.length]).filter((v, i, a) => v > 0 && a.indexOf(v) === i);
-  return backBtn() + (ds.simPrak[0] ? `<button class="tile" data-act="go" data-p="simprak" style="margin-bottom:14px;min-height:0;background:linear-gradient(135deg,#0ea5e9,#4f46e5)"><span class="ic">🛠</span><span>Hasil Simulasi Praktek<br><small>Rata-rata ${spAvg(ds.simPrak[0]) ?? "-"} · ketuk untuk lihat grafik</small></span></button>` : "") + `<div class="card"><h2>Simulasi Ujian</h2>
-    ${pool.length ? `<p class="small">Soal diacak dari bank simulasi (${pool.length} soal). Ada batas waktu; hasilnya hanya untuk latihan dan tidak menambah XP.</p>
+  return backBtn() + (ds.simPrak[0] ? `<button class="tile" data-act="go" data-p="simprak" style="margin-bottom:14px;min-height:0;background:linear-gradient(135deg,#0ea5e9,#4f46e5)"><span class="ic">🛠</span><span>Hasil Simulasi Praktek (awal)<br><small>Rata-rata ${spAvg(ds.simPrak[0]) ?? "-"} · ketuk untuk lihat grafik</small></span></button>` : "") + packCards(ds) + `<div class="card"><h2>Latihan Mandiri</h2>
+    ${pool.length ? `<p class="small">Soal diacak dari bank latihan (${pool.length} soal). Ada batas waktu; hasilnya hanya untuk latihan dan tidak menambah XP.</p>
       <label>Topik</label><select id="simtopic"><option>Semua</option>${topics.map(t => `<option>${esc(t)}</option>`).join("")}</select>
       <label>Jumlah soal</label><select id="simn">${counts.map(n => `<option value="${n}">${n} soal</option>`).join("")}</select>
       <label>Waktu (menit)</label><input id="simmin" type="number" min="1" max="180" value="${Math.max(1, Math.ceil(Math.min(10, pool.length) * 1.5))}">
@@ -491,7 +500,7 @@ async function pSim() {
 }
 A.simstart = async () => {
   const qs = await load("questions"), t = val("simtopic");
-  let pool = qs.filter(q => q.mode === "simulasi" && (t === "Semua" || (q.topic || "Umum") === t));
+  let pool = qs.filter(q => q.mode === "simulasi" && !q.packId && (t === "Semua" || (q.topic || "Umum") === t));
   const n = Math.min(+val("simn") || 10, pool.length); if (!n) return alert("Tidak ada soal untuk topik ini.");
   pool = shuffle(pool).slice(0, n);
   const minutes = Math.max(1, +val("simmin") || Math.ceil(n * 1.5));
@@ -537,7 +546,7 @@ function simDone() {
     <h2>Pembahasan</h2>${s.qs.map((q, i) => { const mine = s.ans[i], ok = mine !== undefined && keyCache[q.id] === mine;
       return `<div class="card"><span class="tag">${esc(q.topic || "Umum")}</span> <b>${i + 1}. ${esc(q.text)}</b>${q.image ? `<img class="qimg" src="${esc(q.image)}" alt="">` : ""}
         <p>Jawabanmu: ${mine !== undefined ? esc(q.options[mine]) : "<i>kosong</i>"}<br><span class="${ok ? "ok" : "no"}">${ok ? "Benar" : "Jawaban benar: " + esc(q.options[keyCache[q.id]])}</span></p>
-        ${q.explain ? `<div class="small" style="background:#f9fafb;border-radius:8px;padding:8px"><b>Pembahasan:</b> ${esc(q.explain)}</div>` : ""}</div>`; }).join("")}`;
+        ${(expCache[q.id] || q.explain) ? `<div class="small" style="background:#f9fafb;border-radius:8px;padding:8px"><b>Pembahasan:</b> ${esc(expCache[q.id] || q.explain)}</div>` : ""}</div>`; }).join("")}`;
 }
 A.simreset = () => { S.sim = null; render(); };
 A.simagain = () => { S.sim = null; render(); };
@@ -709,16 +718,125 @@ async function pSimPrak() {
     ${r ? `<div class="small" style="margin-bottom:6px">${r.date ? "Dilaksanakan " + fmtDate(r.date) : ""}</div>${spCharts(r)}${r.note ? `<p class="small">Catatan guru: ${esc(r.note)}</p>` : ""}<p class="small">Garis kuning putus-putus adalah batas nilai ${BATAS}. Ini catatan pendamping, bukan nilai rapor resmi.</p>` : '<p class="small">Hasil belum diumumkan oleh guru.</p>'}</div>`;
 }
 
+/* =================== PAKET SIMULASI (murid) =================== */
+const examVis = () => { const e = S.exam; if (!e || e.phase !== "run") return; if (document.hidden) e.hiddenAt = Date.now(); else if (e.hiddenAt) { e.hiddenAt = 0; e.leaves++; e.warn = true; updateDoc(doc(db, "attempts", e.att.id), {leaves: e.leaves}).catch(console.error); if (S.page === "simulasi" || S.page === "ujian") render(); } };
+function packCards(ds) {
+  const packs = ds.packs.filter(p => p.status !== "draf").sort((a, b) => tsOf(b.createdAt) - tsOf(a.createdAt));
+  if (!packs.length) return "";
+  return `<h2>Paket simulasi dari guru</h2>` + packs.map(p => {
+    if (p.type === "praktek") { const sc = ds.pracScores.find(r => r.packId === p.id);
+      return `<div class="card" style="border-left:5px solid #0ea5e9"><b>🛠 ${esc(p.title)}</b><div class="small">Simulasi praktek · nilai dari guru</div>${sc ? `<button data-act="pracres" data-id="${p.id}" style="margin-top:8px">Lihat hasil (rata-rata ${spAvg(sc, jobsOf(p)) ?? "-"})</button>` : '<div class="small" style="margin-top:6px">Hasil belum diumumkan.</div>'}</div>`; }
+    const att = ds.attempts.find(a => a.packId === p.id);
+    const btn = att ? (att.status === "berjalan" ? `<button class="green" data-act="examgo" data-id="${p.id}" style="margin-top:8px">Lanjutkan ujian</button>` : `<button class="alt" data-act="examres" data-id="${p.id}" style="margin-top:8px">Lihat status &amp; hasil</button>`)
+      : p.status === "buka" ? `<button data-act="examstart" data-id="${p.id}" style="margin-top:8px">Mulai (${p.durationMin} menit, 1× kesempatan)</button>` : `<div class="small" style="margin-top:6px">${p.status === "tutup" ? "Ditutup oleh guru." : "Belum dibuka."}</div>`;
+    return `<div class="card" style="border-left:5px solid #f59e0b"><b>⏱ ${esc(p.title)}</b><div class="small">Simulasi ujian · ${p.durationMin} menit · 1× kesempatan</div>${btn}</div>`;
+  }).join("");
+}
+const packQs = (qs, ids) => ids.map(id => qs.find(q => q.id === id)).filter(Boolean);
+A.examstart = async el => {
+  if (S.exam && S.exam.phase === "run") return;
+  inval("attempts"); inval("packs");
+  const pack = (await load("packs")).find(p => p.id === el.dataset.id);
+  if (!pack || pack.status !== "buka") return alert("Paket ini belum dibuka atau sudah ditutup.");
+  if ((await load("attempts")).some(a => a.packId === pack.id)) return alert("Kamu sudah pernah mengerjakan paket ini.");
+  let qs = (await load("questions")).filter(q => q.packId === pack.id);
+  if (!qs.length) return alert("Paket ini belum berisi soal.");
+  if (!confirm(`Kamu hanya punya 1 kali kesempatan.\nWaktu ${pack.durationMin} menit dan berjalan terus walau kamu keluar.\nKeluar dari aplikasi akan dicatat dan diperingatkan; jika berulang, guru dapat menghentikan ujianmu.\n\nMulai sekarang?`)) return;
+  qs = pack.random === false ? [...qs].sort((a, b) => (a.date || "").localeCompare(b.date || "") || tsOf(a.createdAt) - tsOf(b.createdAt)) : shuffle(qs);
+  const id = pack.id + "_" + me.uid, qids = qs.map(q => q.id);
+  try { await setDoc(doc(db, "attempts", id), {uid: me.uid, packId: pack.id, qids, ans: qids.map(() => -1), startedAt: serverTimestamp(), status: "berjalan", leaves: 0}); }
+  catch (e) { console.error(e); return alert("Gagal memulai: " + (e.message || e)); }
+  inval("attempts");
+  beginExam(pack, {id, uid: me.uid, packId: pack.id, qids, ans: qids.map(() => -1), status: "berjalan", leaves: 0}, qs, Date.now() + pack.durationMin * 60000, 0);
+};
+A.examgo = async el => {
+  inval("attempts"); inval("packs");
+  const pack = (await load("packs")).find(p => p.id === el.dataset.id), id = pack.id + "_" + me.uid, snap = await getDoc(doc(db, "attempts", id));
+  if (!snap.exists()) return alert("Percobaan tidak ditemukan.");
+  const att = {id, ...snap.data()}, qs = packQs(await load("questions"), att.qids);
+  if (att.status !== "berjalan") return A.examres(el);
+  const endAt = tsOf(att.startedAt) * 1000 + pack.durationMin * 60000, leaves = (att.leaves || 0) + 1;
+  try { await updateDoc(doc(db, "attempts", id), {leaves}); } catch (e) { console.error(e); }
+  beginExam(pack, {...att, leaves}, qs, endAt, leaves, true);
+  if (endAt <= Date.now()) finishExam("waktu");
+};
+function beginExam(pack, att, qs, endAt, leaves, resumed) {
+  clearInterval(S.examTimer); clearInterval(S.examPoll); document.removeEventListener("visibilitychange", examVis);
+  S.exam = {phase: "run", pack, att, qs, idx: 0, ans: [...att.ans], endAt, leaves, warn: !!resumed, hiddenAt: 0};
+  S.examTimer = setInterval(examTick, 1000); S.examPoll = setInterval(examCheck, 10000); document.addEventListener("visibilitychange", examVis);
+  S.page = "ujian"; render();
+}
+function examTick() {
+  const e = S.exam; if (!e || e.phase !== "run") return clearInterval(S.examTimer);
+  const left = Math.max(0, Math.round((e.endAt - Date.now()) / 1000)), el = $i("examtime");
+  if (el) el.textContent = String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0");
+  if (left <= 0) finishExam("waktu");
+}
+async function examCheck() {
+  const e = S.exam; if (!e || e.phase !== "run") return clearInterval(S.examPoll);
+  try { const s = await getDoc(doc(db, "attempts", e.att.id)); if (s.exists() && s.data().status === "dihentikan") return stopExam({...e.att, ...s.data()}); } catch (err) { console.error(err); }
+}
+function examEnd() { clearInterval(S.examTimer); clearInterval(S.examPoll); document.removeEventListener("visibilitychange", examVis); }
+async function stopExam(att) { const e = S.exam; if (!e || e.phase !== "run") return; examEnd(); S.exam = {...e, phase: "done", att, reason: "dihentikan"}; inval("attempts"); await examPrep(); if (S.page === "ujian" || S.page === "simulasi") render(); }
+async function finishExam(reason) {
+  const e = S.exam; if (!e || e.phase !== "run") return; examEnd(); e.phase = "saving";
+  try { await updateDoc(doc(db, "attempts", e.att.id), {ans: e.ans, status: "selesai", finishedAt: serverTimestamp()}); }
+  catch (err) { console.error(err); const s = await getDoc(doc(db, "attempts", e.att.id)).catch(() => null); if (s && s.exists() && s.data().status === "dihentikan") { S.exam = {...e, phase: "done", att: {...e.att, ...s.data()}, reason: "dihentikan"}; await examPrep(); return render(); } }
+  inval("attempts"); S.exam = {...e, phase: "done", att: {...e.att, ans: e.ans, status: "selesai"}, reason}; await examPrep(); if (S.page === "ujian" || S.page === "simulasi") render();
+}
+async function examPrep() { const e = S.exam; await ensureKeys(e.att.qids); }
+A.examres = async el => {
+  inval("packs"); inval("attempts");
+  const pack = (await load("packs")).find(p => p.id === el.dataset.id), id = pack.id + "_" + me.uid, snap = await getDoc(doc(db, "attempts", id));
+  if (!snap.exists()) return;
+  const att = {id, ...snap.data()}, qs = packQs(await load("questions"), att.qids);
+  S.exam = {phase: "done", pack, att, qs, ans: att.ans, reason: att.status}; await examPrep(); S.page = "ujian"; render();
+};
+A.examback = () => { S.exam = null; S.page = "simulasi"; render(); };
+A.examwarnok = () => { S.exam.warn = false; render(); };
+A.exampick = el => { const e = S.exam; e.ans[e.idx] = +el.dataset.i; updateDoc(doc(db, "attempts", e.att.id), {ans: e.ans}).catch(console.error); render(); };
+A.examgoto = el => { const e = S.exam; e.idx = Math.max(0, Math.min(e.qs.length - 1, +el.dataset.i)); render(); };
+A.examfinish = () => { const e = S.exam, n = e.ans.filter(x => x < 0).length; if (!confirm(n ? n + " soal belum dijawab. Kumpulkan sekarang? (tidak bisa mengulang)" : "Kumpulkan jawaban? (tidak bisa mengulang)")) return; finishExam("selesai"); };
+async function pExam() { const e = S.exam; if (!e) { S.page = "simulasi"; return pSim(); } return e.phase === "run" ? examRun() : e.phase === "saving" ? '<div class="center">Menyimpan jawaban…</div>' : examDone(); }
+function examRun() {
+  const e = S.exam, q = e.qs[e.idx], left = Math.max(0, Math.round((e.endAt - Date.now()) / 1000));
+  return `<div class="card" style="position:sticky;top:56px;z-index:4"><div class="item" style="border:0;padding:0"><b>${esc(e.pack.title)} · ${e.idx + 1}/${e.qs.length}</b><b id="examtime" style="color:#dc2626">${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}</b></div></div>
+    ${e.warn ? `<div class="card warn"><b>⚠ Peringatan</b><p class="small">Kamu terdeteksi keluar dari aplikasi (${e.leaves}×). Ini dicatat dan terlihat oleh guru. Jika berulang, guru dapat menghentikan ujianmu.</p><button data-act="examwarnok">Mengerti</button></div>` : ""}
+    <div class="card"><b>${esc(q.text)}</b>${q.image ? `<img class="qimg" src="${esc(q.image)}" alt="">` : ""}
+      ${q.options.map((o, i) => `<button class="opt ${e.ans[e.idx] === i ? "sel" : ""}" data-act="exampick" data-i="${i}">${esc(o)}</button>`).join("")}
+      <div class="row2" style="margin-top:8px"><button class="alt" data-act="examgoto" data-i="${e.idx - 1}" ${e.idx === 0 ? "disabled" : ""}>← Sebelumnya</button><button class="alt" data-act="examgoto" data-i="${e.idx + 1}" ${e.idx === e.qs.length - 1 ? "disabled" : ""}>Berikutnya →</button></div></div>
+    <div class="card"><div class="small">Nomor soal (biru = terjawab)</div><div class="navgrid">${e.qs.map((x, i) => `<button class="${i === e.idx ? "cur" : e.ans[i] >= 0 ? "done" : ""}" data-act="examgoto" data-i="${i}">${i + 1}</button>`).join("")}</div>
+      <button class="green" data-act="examfinish" style="width:100%">Selesai &amp; Kumpulkan</button></div>`;
+}
+function examDone() {
+  const e = S.exam, att = e.att, qmap = Object.fromEntries(e.qs.map(q => [q.id, q])), sc = examScore(qmap, att.qids, att.ans || e.ans || []);
+  const label = att.status === "dihentikan" ? "Ujian dihentikan oleh guru" : e.reason === "waktu" ? "Waktu habis" : "Selesai";
+  const head = `<button class="alt" data-act="examback" style="margin-bottom:10px">← Menu simulasi</button><div class="card" style="text-align:center"><div class="small">${esc(e.pack.title)}</div><div class="small">${label}${att.leaves ? " · keluar aplikasi " + att.leaves + "×" : ""}</div>`;
+  if (!sc) return head + `<div style="font-size:44px">🔒</div><b>Jawabanmu sudah terkirim</b><p class="small">Nilai dan nilai per bagian akan tampil setelah guru membuka kunci simulasi.</p></div>`;
+  const bars = barSvg(sc.secs.map(x => ({l: shortLabel(x.name), v: x.pct})));
+  return head + `<div style="font-size:56px;font-weight:800;color:${sc.total >= BATAS ? "#16a34a" : "#dc2626"}">${sc.total}</div><div>${sc.correct} dari ${sc.n} benar</div></div>
+    <div class="card"><h2>Nilai per bagian</h2>${bars}${sc.secs.map(x => `<div class="item"><span>${esc(x.name)}<br><span class="small">${x.c} dari ${x.n} benar</span></span><b style="color:${x.pct < BATAS ? "#dc2626" : "#16a34a"}">${x.pct}</b></div>`).join("")}
+      <p class="small">Garis kuning putus-putus adalah batas ${BATAS}. Bagian berwarna merah perlu dipelajari lagi.</p></div>
+    <h2>Pembahasan</h2>${att.qids.map((id, i) => { const q = qmap[id]; if (!q) return ""; const mine = att.ans[i], ok = mine >= 0 && keyCache[id] === mine;
+      return `<div class="card"><span class="tag">${esc(q.section || "Umum")}</span> <b>${i + 1}. ${esc(q.text)}</b>${q.image ? `<img class="qimg" src="${esc(q.image)}" alt="">` : ""}<p>Jawabanmu: ${mine >= 0 ? esc(q.options[mine]) : "<i>kosong</i>"}<br><span class="${ok ? "ok" : "no"}">${ok ? "Benar" : "Jawaban benar: " + esc(q.options[keyCache[id]])}</span></p>${(expCache[id] || q.explain) ? `<div class="small" style="background:#f9fafb;border-radius:8px;padding:8px"><b>Pembahasan:</b> ${esc(expCache[id] || q.explain)}</div>` : ""}</div>`; }).join("")}`;
+}
+A.pracres = async el => { S.packId = el.dataset.id; S.page = "prakpack"; render(); };
+async function pPackPrak() {
+  const ds = await loadAll("packs", "pracScores"), p = ds.packs.find(x => x.id === S.packId), r = ds.pracScores.find(x => x.packId === S.packId);
+  return `<button class="alt" data-act="go" data-p="simulasi" style="margin-bottom:10px">← Menu simulasi</button><div class="card"><h2>${p ? esc(p.title) : "Simulasi Praktek"}</h2>
+    ${r && p ? `<div class="small" style="margin-bottom:6px">${r.date ? "Dilaksanakan " + fmtDate(r.date) : ""}</div>${spCharts(r, jobsOf(p))}${r.note ? `<p class="small">Catatan guru: ${esc(r.note)}</p>` : ""}<p class="small">Garis kuning putus-putus adalah batas nilai ${BATAS}. Ini catatan pendamping, bukan nilai rapor resmi.</p>` : '<p class="small">Hasil belum diumumkan oleh guru.</p>'}</div>`;
+}
+
 /* =================== GURU =================== */
-const TABS = [["home", "🏠 Beranda"], ["rekap", "📊 Rekap"], ["absensi", "📍 Absensi"], ["soal", "📝 Soal"], ["praktek", "🎬 Praktek"], ["tugas", "📚 Tugas"], ["logbook", "📒 Logbook"], ["kompetensi", "✅ Kompetensi"], ["ujikom", "🎓 Ujikom"], ["simprak", "🛠 Sim. Praktek"], ["jadwal", "🗓 Jadwal"], ["info", "📢 Info & Backup"]];
+const TABS = [["home", "🏠 Beranda"], ["rekap", "📊 Rekap"], ["absensi", "📍 Absensi"], ["soal", "📝 Soal"], ["praktek", "🎬 Praktek"], ["tugas", "📚 Tugas"], ["logbook", "📒 Logbook"], ["kompetensi", "✅ Kompetensi"], ["ujikom", "🎓 Ujikom"], ["paket", "🧪 Paket Simulasi"], ["simprak", "🛠 Sim. Praktek (awal)"], ["jadwal", "🗓 Jadwal"], ["info", "📢 Info & Backup"]];
 async function teacherRender() {
   loading("TSM27 · Guru");
   if (S.tab === "rekap" && S.profUid) S.tab = "detail";
-  const tabs = {home: tHome, rekap: tRekap, detail: tDetail, absensi: tAbsensi, soal: tSoal, praktek: tPraktek, tugas: tTugas, logbook: tLogbook, kompetensi: tKomp, ujikom: tUjikom, simprak: tSimPrak, jadwal: tJadwal, info: tInfo};
+  const tabs = {home: tHome, rekap: tRekap, detail: tDetail, absensi: tAbsensi, soal: tSoal, praktek: tPraktek, tugas: tTugas, logbook: tLogbook, kompetensi: tKomp, ujikom: tUjikom, simprak: tSimPrak, paket: tPaket, jadwal: tJadwal, info: tInfo};
   const html = await tabs[S.tab || "home"]();
   shell("TSM27 · Guru", `<div class="tabs noprint">${TABS.map(([k, l]) => `<button data-act="tab" data-t="${k}" class="${(S.tab === k || (S.tab === "detail" && k === "rekap")) ? "on" : ""}">${l}</button>`).join("")}</div>${html}`);
 }
-A.tab = el => { S.tab = el.dataset.t; S.profUid = null; render(); };
+A.tab = el => { S.tab = el.dataset.t; S.profUid = null; S.packView = null; clearInterval(S.monTimer); render(); };
 const studentsOf = ds => [...ds.users].filter(u => !TEACHER_EMAILS.includes(u.email)).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
 const nameMap = ds => Object.fromEntries(ds.users.map(u => [u.id, u.name || u.email]));
 const empty = t => `<div class="card small">${t}</div>`;
@@ -828,11 +946,13 @@ A.setschool = async () => {
 
 /* ---- Soal ---- */
 async function tSoal() {
-  const ds = await loadAll("questions"); await teacherKeys();
-  const tp = topicOptions(ds.questions);
+  const ds = await loadAll("questions", "packs"); await teacherKeys();
+  const tp = topicOptions(ds.questions), ujPacks = ds.packs.filter(p => p.type === "ujian"), pkName = Object.fromEntries(ds.packs.map(p => [p.id, p.title]));
   const list = [...ds.questions].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
   return `<div class="card"><h2>Buat soal</h2>
-    <label>Jenis</label><select id="qmode"><option value="harian">Soal harian (dapat XP)</option><option value="simulasi">Bank simulasi ujian (latihan, tanpa XP)</option></select>
+    <label>Jenis</label><select id="qmode"><option value="harian">Soal harian (dapat XP)</option><option value="simulasi">Bank latihan simulasi (tanpa XP)</option><option value="paket" ${S.qpack ? "selected" : ""}>Soal paket simulasi</option></select>
+    <label>Paket simulasi (hanya untuk jenis "Soal paket simulasi")</label><select id="qpack"><option value="">-</option>${ujPacks.map(p => `<option value="${p.id}" ${S.qpack === p.id ? "selected" : ""}>${esc(p.title)}</option>`).join("")}</select>
+    <label>Bagian soal (untuk nilai per bagian)</label><input id="qsec" list="seclist" placeholder="Mis. Sistem rem"><datalist id="seclist">${[...new Set(ds.packs.flatMap(p => p.sections || []))].map(x => `<option value="${esc(x)}">`).join("")}</datalist>
     <label>Topik</label><input id="qtopic" list="tplist" placeholder="Mis. Sistem rem"><datalist id="tplist">${tp.map(t => `<option value="${esc(t)}">`).join("")}</datalist>
     <textarea id="qtext" rows="3" placeholder="Pertanyaan"></textarea>
     ${[0, 1, 2, 3].map(i => `<input id="qo${i}" placeholder="Pilihan ${"ABCD"[i]}">`).join("")}
@@ -843,18 +963,20 @@ async function tSoal() {
     <label>Gambar (opsional)</label><input id="qimgf" type="file" accept="image/*" data-chg="qimg"><div id="qimgpv"></div>
     <button data-act="qadd">Simpan soal</button></div>
     <h2>Daftar soal (${list.length})</h2>
-    ${list.map(q => `<div class="card"><div class="small"><span class="tag">${q.mode === "simulasi" ? "Simulasi" : "Harian"}</span><span class="tag">${esc(q.topic || "Umum")}</span>${q.mode === "simulasi" ? "" : q.date + " · " + q.xp + " XP"}</div>
+    ${list.some(q => q.explain) ? `<div class="card warn"><b>Pembahasan lama belum dikunci</b><p class="small">${list.filter(q => q.explain).length} soal lama masih menyimpan pembahasan bersama teks soal, sehingga bisa terbaca murid secara teknis. Tekan tombol di bawah untuk memindahkannya ke kunci jawaban (terkunci bersama jawaban).</p><button data-act="movexp">Kunci pembahasan lama</button></div>` : ""}
+    ${list.map(q => `<div class="card"><div class="small"><span class="tag">${q.packId ? "Paket: " + esc(pkName[q.packId] || "?") + " · " + esc(q.section || "Umum") : q.mode === "simulasi" ? "Latihan" : "Harian"}</span><span class="tag">${esc(q.topic || "Umum")}</span>${q.mode === "simulasi" ? "" : q.date + " · " + q.xp + " XP"}</div>
       <b>${esc(q.text)}</b>${q.image ? `<img class="qimg" src="${esc(q.image)}" alt="">` : ""}${q.options.map((o, i) => `<div class="${keyCache[q.id] === i ? "ok" : "small"}">${"ABCD"[i]}. ${esc(o)}</div>`).join("")}
-      ${q.explain ? `<div class="small">Pembahasan: ${esc(q.explain)}</div>` : ""}<button class="alt" data-act="qdel" data-id="${q.id}" style="margin-top:6px">Hapus</button></div>`).join("")}`;
+      ${(expCache[q.id] || q.explain) ? `<div class="small">Pembahasan: ${esc(expCache[q.id] || q.explain)}${q.explain ? " <b>(belum dikunci, tekan Kunci pembahasan lama)</b>" : ""}</div>` : ""}<button class="alt" data-act="qdel" data-id="${q.id}" style="margin-top:6px">Hapus</button></div>`).join("")}`;
 }
 A.qimg = async el => { const f = el.files[0]; if (!f) return; try { S.qimg = await fitImage(f); $i("qimgpv").innerHTML = `<img class="qimg" src="${S.qimg}" alt="">`; } catch { alert("Gambar tidak bisa dibaca."); } };
 A.qadd = async () => {
   const opts = [0, 1, 2, 3].map(i => val("qo" + i)).filter(Boolean), ans = +val("qans");
   if (!val("qtext") || opts.length < 2) return alert("Isi pertanyaan dan minimal 2 pilihan.");
   if (ans >= opts.length) return alert("Jawaban benar menunjuk pilihan yang kosong.");
-  const ref = doc(collection(db, "questions")), mode = val("qmode");
-  await setDoc(ref, {text: val("qtext"), options: opts, topic: val("qtopic") || "Umum", mode, explain: val("qexp"), image: S.qimg || "", date: val("qdate") || today(), xp: +val("qxp") || 10, createdAt: serverTimestamp()});
-  await setDoc(doc(db, "keys", ref.id), {answer: ans});
+  const ref = doc(collection(db, "questions")), kind = val("qmode"), mode = kind === "paket" ? "simulasi" : kind;
+  if (kind === "paket" && !val("qpack")) return alert("Pilih paket simulasinya dulu.");
+  await setDoc(ref, {text: val("qtext"), options: opts, topic: val("qtopic") || "Umum", mode, packId: kind === "paket" ? val("qpack") : "", section: kind === "paket" ? (val("qsec") || "Umum") : "", explain: "", image: S.qimg || "", date: val("qdate") || today(), xp: +val("qxp") || 10, createdAt: serverTimestamp()});
+  await setDoc(doc(db, "keys", ref.id), {answer: ans, explain: val("qexp")});
   S.qimg = ""; pending("questions", "keysAll"); toast("Soal tersimpan"); render();
 };
 A.qdel = async el => { if (!confirm("Hapus soal ini?")) return; await deleteDoc(doc(db, "questions", el.dataset.id)); try { await deleteDoc(doc(db, "keys", el.dataset.id)); } catch (e) {} pending("questions", "keysAll"); render(); };
@@ -961,7 +1083,7 @@ async function tInfo() {
   return `<div class="card"><h2>Hitung mundur ujikom</h2><input id="etitle" placeholder="Nama ujian" value="${esc(exam.title || "Uji Kompetensi")}"><input id="edate" type="date" value="${esc(exam.date || "")}"><button data-act="esave">Simpan</button></div>
     <div class="card"><h2>Pengumuman</h2><textarea id="atext" rows="2" placeholder="Tulis pengumuman untuk semua murid"></textarea><button data-act="annadd">Kirim</button>
       ${anns.map(a => `<div class="item"><span>${esc(a.text)}<br><span class="small">${tsOf(a.createdAt) ? new Date(tsOf(a.createdAt) * 1000).toLocaleDateString("id-ID") : ""}</span></span><button class="alt" data-act="anndel" data-id="${a.id}">Hapus</button></div>`).join("")}</div>
-    <div class="card ${sim.open ? "" : "warn"}"><h2>Kunci jawaban simulasi: ${sim.open ? "TERBUKA" : "TERKUNCI"}</h2><p class="small">${sim.open ? "Murid bisa melihat nilai dan pembahasan simulasi." : "Murid tetap bisa mengerjakan simulasi, tetapi nilai dan pembahasan baru tampil setelah kamu membukanya."}</p>
+    <div class="card ${sim.open ? "" : "warn"}"><h2>Kunci latihan mandiri: ${sim.open ? "TERBUKA" : "TERKUNCI"}</h2><p class="small">${sim.open ? "Murid bisa melihat nilai dan pembahasan soal latihan mandiri. Paket simulasi punya kunci sendiri di tab Paket Simulasi." : "Murid tetap bisa mengerjakan simulasi, tetapi nilai dan pembahasan baru tampil setelah kamu membukanya."}</p>
       <button class="${sim.open ? "red" : "green"}" data-act="simlock">${sim.open ? "Kunci kembali" : "Buka untuk murid"}</button></div>
     <div class="card"><h2>Backup data</h2><p class="small">Unduh semua data (murid, nilai, absensi, soal, dll) sebagai satu berkas JSON. Simpan di Google Drive. Jika tombol tidak mengunduh di aplikasi, buka TSM27 lewat Chrome.</p><button data-act="backup">Unduh backup</button><p class="small" id="bkmsg"></p></div>`;
 }
@@ -970,7 +1092,7 @@ A.annadd = async () => { if (!val("atext")) return; await addDoc(collection(db, 
 A.anndel = async el => { await deleteDoc(doc(db, "announcements", el.dataset.id)); pending("announcements"); render(); };
 A.backup = async () => {
   const msg = $i("bkmsg"); msg.textContent = "Mengumpulkan data… (membaca semua koleksi)";
-  const names = ["users", "questions", "keys", "submissions", "practice", "units", "competency", "announcements", "settings", "attendance", "leaves", "logbook", "assignments", "taskSubs", "schedule", "notes", "simResults", "ujikom", "simPrak"], out = {exportedAt: new Date().toISOString()};
+  const names = ["users", "questions", "keys", "submissions", "practice", "units", "competency", "announcements", "settings", "attendance", "leaves", "logbook", "assignments", "taskSubs", "schedule", "notes", "simResults", "ujikom", "simPrak", "packs", "attempts", "pracScores"], out = {exportedAt: new Date().toISOString()};
   for (const n of names) out[n] = await list(collection(db, n));
   downloadFile(JSON.stringify(out, null, 1), "backup-tsm27-" + today() + ".json", "application/json");
   msg.textContent = "Selesai: " + names.map(n => n + " " + out[n].length).join(", ");
@@ -1073,6 +1195,117 @@ A.sprall = async () => {
   for (const x of (await load("simPrak")).filter(x => !x.published)) await updateDoc(doc(db, "simPrak", x.id), {published: true});
   pending("simPrak"); toast("Semua diumumkan"); render();
 };
+
+A.movexp = async () => {
+  const qs = (await load("questions")).filter(q => q.explain); if (!qs.length) return;
+  if (!confirm("Pindahkan pembahasan " + qs.length + " soal ke kunci jawaban?")) return;
+  for (const q of qs) { await updateDoc(doc(db, "keys", q.id), {explain: q.explain}); await updateDoc(doc(db, "questions", q.id), {explain: ""}); }
+  pending("questions", "keysAll"); toast("Pembahasan dikunci"); render();
+};
+
+/* =================== PAKET SIMULASI (guru) =================== */
+const stCol = {draf: "#6b7280", buka: "#16a34a", tutup: "#dc2626"};
+async function tPaket() {
+  const ds = await loadAll("packs", "questions", "users");
+  if (S.packView && S.packId) { const p = ds.packs.find(x => x.id === S.packId);
+    if (!p) S.packView = null; else if (S.packView === "mon") return tMon(p, ds); else if (S.packView === "res") return tRes(p, ds); else if (S.packView === "prak") return tPrakNew(p, ds); }
+  clearInterval(S.monTimer);
+  const packs = [...ds.packs].sort((a, b) => tsOf(b.createdAt) - tsOf(a.createdAt));
+  return `<div class="card"><h2>Buat paket simulasi</h2>
+    <select id="pktype" data-chg="pktype"><option value="ujian">Simulasi Ujian (soal pilihan ganda)</option><option value="praktek">Simulasi Praktek (nilai dari guru)</option></select>
+    <input id="pktitle" placeholder="Nama paket, mis. Simulasi Ujian Sekolah">
+    <div id="pkujian"><label>Durasi (menit)</label><input id="pkdur" type="number" min="1" max="240" value="35">
+      <label>Bagian soal (satu nama per baris, untuk nilai per bagian)</label><textarea id="pksec" rows="3" placeholder="Mis.&#10;Sistem rem&#10;Kelistrikan&#10;Mesin"></textarea>
+      <label style="display:flex;align-items:center;gap:8px"><input id="pkrand" type="checkbox" checked style="width:auto;margin:0"> Acak urutan soal</label></div>
+    <div id="pkprak" style="display:none"><label>Pekerjaan yang dinilai (satu per baris, maks. 8)</label><textarea id="pkjobs" rows="4" placeholder="Mis.&#10;Servis rem depan&#10;Penggantian oli"></textarea></div>
+    <button data-act="pkadd">Buat paket</button></div>
+    ${packs.map(p => { const qs = ds.questions.filter(q => q.packId === p.id);
+      return `<div class="card"><div class="item" style="border:0;padding:0"><b>${p.type === "ujian" ? "⏱" : "🛠"} ${esc(p.title)}</b>${p.type === "ujian" ? `<span class="pill" style="background:#f3f4f6;color:${stCol[p.status]}">${p.status}</span>` : ""}</div>
+      ${p.type === "ujian" ? `<div class="small">${p.durationMin} menit · 1× kesempatan · ${qs.length} soal${p.sections && p.sections.length ? " · bagian: " + p.sections.map(s => esc(s) + " (" + qs.filter(q => (q.section || "Umum") === s).length + ")").join(", ") : ""}</div>
+        <div class="row3" style="margin-top:8px">${["draf", "buka", "tutup"].map(s => `<button class="${p.status === s ? "" : "alt"}" data-act="pkstatus" data-id="${p.id}" data-s="${s}">${s === "draf" ? "Draf" : s === "buka" ? "Buka" : "Tutup"}</button>`).join("")}</div>
+        <div class="item" style="margin-top:8px;align-items:center;border:0;padding:0"><span class="small">Kunci jawaban &amp; pembahasan: <b style="color:${p.keysOpen ? "#16a34a" : "#dc2626"}">${p.keysOpen ? "TERBUKA" : "TERKUNCI"}</b></span><button class="${p.keysOpen ? "red" : "green"}" data-act="pkkeys" data-id="${p.id}" data-o="${p.keysOpen ? 0 : 1}" style="padding:7px 10px">${p.keysOpen ? "Kunci kembali" : "Buka untuk murid"}</button></div>
+        <div class="row2" style="margin-top:8px"><button class="alt" data-act="pkaddq" data-id="${p.id}">+ Tambah soal</button><button class="alt" data-act="pkview" data-v="mon" data-id="${p.id}">Pantau</button></div>
+        <div class="row2" style="margin-top:8px"><button class="alt" data-act="pkview" data-v="res" data-id="${p.id}">Hasil</button><button class="alt" data-act="pkdel" data-id="${p.id}">Hapus</button></div>`
+      : `<div class="small">Pekerjaan: ${(p.jobs || []).map(j => esc(j.name)).join(", ")}</div><div class="row2" style="margin-top:8px"><button data-act="pkview" data-v="prak" data-id="${p.id}">Isi nilai</button><button class="alt" data-act="pkdel" data-id="${p.id}">Hapus</button></div>`}</div>`; }).join("") || empty("Belum ada paket.")}`;
+}
+A.pktype = el => { $i("pkujian").style.display = el.value === "ujian" ? "" : "none"; $i("pkprak").style.display = el.value === "praktek" ? "" : "none"; };
+A.pkadd = async () => {
+  const type = val("pktype"), title = val("pktitle"); if (!title) return alert("Isi nama paket.");
+  const lines = id => $i(id).value.split("\n").map(x => x.trim()).filter(Boolean), data = {type, title, status: "draf", createdAt: serverTimestamp()};
+  if (type === "ujian") { const d = +val("pkdur"); if (!(d >= 1 && d <= 240)) return alert("Durasi 1-240 menit."); Object.assign(data, {durationMin: d, sections: lines("pksec"), random: $i("pkrand").checked}); }
+  else { const jobs = lines("pkjobs").slice(0, 8); if (!jobs.length) return alert("Isi minimal satu pekerjaan."); data.jobs = jobs.map((n, i) => ({k: "j" + (i + 1), name: n, short: shortLabel(n)})); data.status = "buka"; }
+  await addDoc(collection(db, "packs"), data); pending("packs"); toast("Paket dibuat"); render();
+};
+A.pkstatus = async el => { await updateDoc(doc(db, "packs", el.dataset.id), {status: el.dataset.s}); pending("packs"); const y = window.scrollY; await render(); window.scrollTo(0, y); };
+A.pkaddq = el => { S.qpack = el.dataset.id; S.tab = "soal"; render(); };
+A.pkview = el => { S.packId = el.dataset.id; S.packView = el.dataset.v; render(); };
+A.pkback = () => { S.packView = null; clearInterval(S.monTimer); render(); };
+A.pkdel = async el => { if (!confirm("Hapus paket ini? Soal dan percobaan murid tidak ikut terhapus.")) return; await deleteDoc(doc(db, "packs", el.dataset.id)); pending("packs"); render(); };
+A.pkrefresh = () => { inval("attempts"); render(); };
+
+async function tMon(p, ds) {
+  const all = await load("attempts"), atts = all.filter(a => a.packId === p.id), studs = studentsOf(ds), by = Object.fromEntries(atts.map(a => [a.uid, a]));
+  clearInterval(S.monTimer); S.monTimer = setInterval(() => { if (S.tab === "paket" && S.packView === "mon") { inval("attempts"); render(); } else clearInterval(S.monTimer); }, 15000);
+  const run = atts.filter(a => a.status === "berjalan").length;
+  return `<button class="alt" data-act="pkback">← Paket</button><div class="card" style="margin-top:10px"><div class="item" style="border:0;padding:0"><h2>Pantau: ${esc(p.title)}</h2><button class="alt" data-act="pkrefresh">⟳</button></div>
+    <div class="small">Status paket: <b style="color:${stCol[p.status]}">${p.status}</b> · mengerjakan ${run} · selesai ${atts.filter(a => a.status === "selesai").length} · dihentikan ${atts.filter(a => a.status === "dihentikan").length} · belum mulai ${studs.length - atts.length}. Layar menyegarkan diri tiap 15 detik.</div></div>
+    ${studs.map(s => { const a = by[s.id]; let info = '<span class="small">Belum mulai</span>', btn = "";
+      if (a) { const n = a.qids.length, done = (a.ans || []).filter(x => x >= 0).length, left = tsOf(a.startedAt) * 1000 + p.durationMin * 60000 - Date.now();
+        if (a.status === "berjalan") { info = `<b style="color:#d97706">Mengerjakan</b><br><span class="small">${done}/${n} terjawab · ${left > 0 ? "sisa " + Math.floor(left / 60000) + " mnt" : "waktu habis, belum dikumpulkan"}</span>`; btn = `<button class="red" data-act="pkstop" data-id="${a.id}" style="padding:7px 10px">Hentikan</button>`; }
+        else info = a.status === "dihentikan" ? '<b style="color:#dc2626">Dihentikan</b>' : '<b style="color:#16a34a">Selesai</b>'; }
+      const lv = a && a.leaves ? `<br><span style="color:#dc2626;font-weight:${a.leaves >= 2 ? 700 : 400}" class="small">⚠ keluar aplikasi ${a.leaves}×</span>` : "";
+      return `<div class="card"><div class="item" style="border:0;padding:0;align-items:center"><span><b>${esc(s.name)}</b><br>${info}${lv}</span>${btn}</div></div>`; }).join("")}`;
+}
+A.pkstop = async el => { if (!confirm("Hentikan ujian murid ini sekarang? Jawaban yang sudah terisi tetap tersimpan.")) return; await updateDoc(doc(db, "attempts", el.dataset.id), {status: "dihentikan", finishedAt: serverTimestamp()}); inval("attempts"); toast("Ujian dihentikan"); render(); };
+
+async function tRes(p, ds) {
+  await teacherKeys();
+  const qs = ds.questions.filter(q => q.packId === p.id), qmap = Object.fromEntries(qs.map(q => [q.id, q])), atts = (await load("attempts")).filter(a => a.packId === p.id), nm = nameMap(ds);
+  const secNames = [...new Set([...(p.sections || []), ...qs.map(q => q.section || "Umum")])];
+  const rows = atts.map(a => ({a, sc: examScore(qmap, a.qids, a.ans || [])})).sort((x, y) => (nm[x.a.uid] || "").localeCompare(nm[y.a.uid] || ""));
+  const avgSec = secNames.map(n => { const v = rows.map(r => r.sc && r.sc.secs.find(x => x.name === n)).filter(Boolean).map(x => x.pct); return {l: shortLabel(n), v: v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null}; });
+  const tot = rows.filter(r => r.sc).map(r => r.sc.total), avgTot = tot.length ? Math.round(tot.reduce((a, b) => a + b, 0) / tot.length) : null;
+  S.csvPk = [["Nama", "Nilai", ...secNames, "Keluar aplikasi", "Status"], ...rows.map(r => [nm[r.a.uid] || r.a.uid, r.sc ? r.sc.total : "", ...secNames.map(n => { const x = r.sc && r.sc.secs.find(z => z.name === n); return x ? x.pct : ""; }), r.a.leaves || 0, r.a.status])];
+  return `<button class="alt" data-act="pkback">← Paket</button><div class="card" style="margin-top:10px"><div class="item" style="border:0;padding:0"><h2>Hasil: ${esc(p.title)}</h2><button class="alt" data-act="pkcsv">CSV</button></div>
+    <div class="small">${rows.length} murid mengerjakan · rata-rata ${avgTot ?? "-"} · batas ${BATAS}</div>${secNames.length ? `<h3>Rata-rata kelas per bagian</h3>${barSvg(avgSec)}<p class="small">Garis kuning = batas ${BATAS}. Bagian merah paling banyak membuat murid kesulitan.</p>` : ""}</div>
+    ${rows.map(r => `<div class="card"><div class="item" style="border:0;padding:0"><b>${esc(nm[r.a.uid] || r.a.uid)}</b><b style="font-size:20px;color:${r.sc && r.sc.total < BATAS ? "#dc2626" : "#16a34a"}">${r.sc ? r.sc.total : "-"}</b></div>
+      <div class="small">${r.a.status}${r.a.leaves ? ` · <span style="color:#dc2626">keluar aplikasi ${r.a.leaves}×</span>` : ""}${tsOf(r.a.finishedAt) && tsOf(r.a.startedAt) ? " · waktu " + Math.round((tsOf(r.a.finishedAt) - tsOf(r.a.startedAt)) / 60) + " mnt" : ""}</div>
+      ${r.sc ? r.sc.secs.map(x => `<div class="item" style="padding:4px 0"><span class="small">${esc(x.name)} (${x.c}/${x.n})</span><b style="color:${x.pct < BATAS ? "#dc2626" : "#111"}">${x.pct}</b></div>`).join("") : ""}
+      <button class="alt" data-act="pkreset" data-id="${r.a.id}" style="margin-top:6px">Beri kesempatan ulang (hapus percobaan)</button></div>`).join("") || empty("Belum ada murid yang mengerjakan.")}`;
+}
+A.pkcsv = () => downloadCsv(S.csvPk, "hasil-paket-simulasi.csv");
+A.pkreset = async el => { if (!confirm("Hapus percobaan murid ini supaya ia bisa mengerjakan ulang? Jawabannya akan hilang.")) return; await deleteDoc(doc(db, "attempts", el.dataset.id)); inval("attempts"); toast("Percobaan dihapus"); render(); };
+
+async function tPrakNew(p, ds) {
+  const all = await load("pracScores"), recs = all.filter(r => r.packId === p.id), jobs = jobsOf(p), studs = studentsOf(ds), by = Object.fromEntries(recs.map(r => [r.uid, r]));
+  const np = recs.filter(x => !x.published).length, date = (recs[0] && recs[0].date) || today();
+  const cls = jobs.map(([k, , sh]) => { const v = recs.map(r => r.scores && r.scores[k]).filter(x => x != null && x !== ""); return {l: sh, v: v.length ? Math.round(v.reduce((a, b) => a + (+b), 0) / v.length * 10) / 10 : null}; });
+  S.csvPc = [["Nama", "Kelas", ...jobs.map(j => j[1]), "Rata-rata", "Tanggal", "Diumumkan"], ...studs.map(s => { const x = by[s.id]; return [s.name, s.kelas, ...spVals(x, jobs).map(v => v ?? ""), spAvg(x, jobs) ?? "", (x && x.date) || "", x ? (x.published ? "ya" : "tidak") : ""]; })];
+  return `<button class="alt" data-act="pkback">← Paket</button><div class="card" style="margin-top:10px"><div class="item" style="border:0;padding:0"><h2>${esc(p.title)}</h2><button class="alt" data-act="pccsv">CSV</button></div>
+    <p class="small">Nilai 0-100 tiap pekerjaan, boleh dikosongkan. Murid melihat setelah kamu Umumkan. Batas ${BATAS}.</p><label>Tanggal pelaksanaan</label><input id="pcdate" type="date" value="${esc(date)}">
+    ${np ? `<button class="green" data-act="pcall" data-id="${p.id}" style="width:100%">Umumkan semua yang sudah diisi (${np})</button>` : ""}</div>
+    <div class="card"><h2>Rata-rata kelas per pekerjaan</h2>${barSvg(cls)}<p class="small">Garis kuning = batas ${BATAS}.</p></div>
+    ${studs.map(s => { const x = by[s.id], v = spVals(x, jobs), a = spAvg(x, jobs);
+      return `<div class="card"><div class="item" style="border:0;padding:0"><b>${esc(s.name)}</b><span>${x ? `<b style="color:${a != null && a < BATAS ? "#dc2626" : "#16a34a"}">${a ?? "-"}</b> <span class="small">${x.published ? "✓ diumumkan" : "(draf)"}</span>` : pill("N")}</span></div>
+      <div style="display:grid;grid-template-columns:repeat(${Math.min(4, jobs.length)},1fr);gap:6px">${jobs.map(([k, , sh], i) => `<div><label>${esc(sh)}</label><input id="pc_${s.id}_${k}" type="number" min="0" max="100" inputmode="numeric" value="${v[i] ?? ""}"></div>`).join("")}</div>
+      <input id="pcn_${s.id}" placeholder="Catatan (opsional)" value="${esc((x && x.note) || "")}">
+      <div class="row2"><button class="alt" data-act="pcsave" data-u="${s.id}" data-p="0" data-id="${p.id}">Simpan draf</button><button data-act="pcsave" data-u="${s.id}" data-p="1" data-id="${p.id}">Simpan &amp; umumkan</button></div></div>`; }).join("") || empty("Belum ada murid.")}`;
+}
+A.pccsv = () => downloadCsv(S.csvPc, "simulasi-praktek-paket.csv");
+A.pcsave = async el => {
+  const u = el.dataset.u, pid = el.dataset.id, p = (await load("packs")).find(x => x.id === pid), scores = {};
+  for (const [k] of jobsOf(p)) { const raw = $i(`pc_${u}_${k}`).value; if (raw === "") { scores[k] = null; continue; } const n = +raw; if (isNaN(n) || n < 0 || n > 100) return alert("Nilai harus 0-100."); scores[k] = n; }
+  if (Object.values(scores).every(x => x == null)) return alert("Isi minimal satu nilai.");
+  await setDoc(doc(db, "pracScores", pid + "_" + u), {uid: u, packId: pid, scores, date: val("pcdate") || today(), note: val("pcn_" + u), published: el.dataset.p === "1", at: serverTimestamp()});
+  pending("pracScores"); toast(el.dataset.p === "1" ? "Diumumkan ke murid" : "Draf tersimpan"); const y = window.scrollY; await render(); window.scrollTo(0, y);
+};
+A.pcall = async el => {
+  if (!confirm("Umumkan semua nilai yang sudah diisi ke murid masing-masing?")) return;
+  for (const x of (await load("pracScores")).filter(x => x.packId === el.dataset.id && !x.published)) await updateDoc(doc(db, "pracScores", x.id), {published: true});
+  pending("pracScores"); toast("Semua diumumkan"); render();
+};
+
+A.pkkeys = async el => { await updateDoc(doc(db, "packs", el.dataset.id), {keysOpen: el.dataset.o === "1"}); pending("packs"); toast(el.dataset.o === "1" ? "Kunci dibuka untuk murid" : "Dikunci"); const y = window.scrollY; await render(); window.scrollTo(0, y); };
 
 </script>
 </body>
