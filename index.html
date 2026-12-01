@@ -888,9 +888,9 @@ async function tRekap() {
   });
   S.csvRekap = [["Nama", "NIS", "Kelas", "Kesiapan teori %", "XP teori", "XP praktek", "Kesiapan praktek %", "Praktek", "Tugas", "Simulasi terbaik", "Sim. praktek (rata-rata)", "Kompeten", "Hadir bln ini", "Izin", "Sakit", "Alpa"], ...rows.map(r => [r.s.name, r.s.nis, r.s.kelas, r.ready, r.xp, r.px.got, r.px.pct ?? "", r.prak ?? "", r.tugas ?? "", r.sim || "", r.spr ?? "", r.komp + "/" + ds.units.length, r.ac.H, r.ac.I, r.ac.S, r.ac.A])];
   return `<div class="card"><div class="item" style="border:0;padding:0"><h2>Rekap ${studs.length} murid</h2><button class="alt" data-act="csvrekap">CSV</button></div><div style="overflow-x:auto"><table>
-    <tr><th>Nama</th><th>Siap</th><th>Prak</th><th>Tgs</th><th>Sim</th><th>SPr</th><th>Komp</th><th>Hdr</th></tr>
-    ${rows.map(r => `<tr data-act="detail" data-u="${r.s.id}" style="cursor:pointer"><td>${esc(r.s.name)}<br><span class="small">${esc(r.s.kelas)}</span></td><td style="color:${r.ready < WARN_BELOW ? "#dc2626" : "#16a34a"};font-weight:700">${r.ready}%</td><td>${r.prak ?? "-"}</td><td>${r.tugas ?? "-"}</td><td>${r.sim || "-"}</td><td>${r.spr ?? "-"}</td><td>${r.komp}/${ds.units.length}</td><td>${r.ac.H}</td></tr>`).join("")}</table></div>
-    <p class="small">Ketuk nama untuk melihat detail. Kehadiran = bulan ini.</p></div>`;
+    <tr><th>Nama</th><th>Siap</th><th>XP</th><th>Prak</th><th>Tgs</th><th>Sim</th><th>SPr</th><th>Komp</th><th>Hdr</th></tr>
+    ${rows.map(r => `<tr data-act="detail" data-u="${r.s.id}" style="cursor:pointer"><td>${esc(r.s.name)}<br><span class="small">${esc(r.s.kelas)}</span></td><td style="color:${r.ready < WARN_BELOW ? "#dc2626" : "#16a34a"};font-weight:700">${r.ready}%</td><td>${r.xp + r.px.got}${r.px.got ? `<br><span class="small">${r.px.got} praktek</span>` : ""}</td><td>${r.prak ?? "-"}</td><td>${r.tugas ?? "-"}</td><td>${r.sim || "-"}</td><td>${r.spr ?? "-"}</td><td>${r.komp}/${ds.units.length}</td><td>${r.ac.H}</td></tr>`).join("")}</table></div>
+    <p class="small">Ketuk nama untuk melihat detail. Kehadiran = bulan ini. "Siap" = kesiapan teori dari soal harian saja. "XP" = total teori + praktek.</p></div>`;
 }
 A.csvrekap = () => downloadCsv(S.csvRekap, "rekap-tsm27.csv");
 A.detail = el => { S.tab = "rekap"; S.profUid = el.dataset.u; render(); };
