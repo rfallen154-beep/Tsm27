@@ -251,6 +251,17 @@ const xpFor = (uid, ds) => {
   const qBy = Object.fromEntries(ds.questions.map(q => [q.id, q]));
   return ds.submissions.filter(s => s.uid === uid && qBy[s.qid] && (qBy[s.qid].mode || "harian") === "harian" && keyCache[s.qid] === s.choice).reduce((a, s) => a + qBy[s.qid].xp, 0);
 };
+/* XP praktek: hanya nilai yang sudah ada/diumumkan. Simulasi praktek maks 50, video praktek 30, tugas 20. Belum dinilai tidak dihitung. */
+const XP_PRAK = {sim: 50, video: 30, tugas: 20};
+const praktekXp = (uid, ds) => {
+  let got = 0, max = 0, n = 0;
+  const add = (score, m) => { if (score == null || score === "" || isNaN(+score)) return; got += Math.round(Math.min(100, Math.max(0, +score)) / 100 * m); max += m; n++; };
+  (ds.simPrak || []).filter(r => (r.id === uid) && r.published === true).forEach(r => add(spAvg(r), XP_PRAK.sim));
+  (ds.pracScores || []).filter(r => r.uid === uid && r.published === true).forEach(r => { const pk = (ds.packs || []).find(x => x.id === r.packId); if (pk) add(spAvg(r, jobsOf(pk)), XP_PRAK.sim); });
+  (ds.practice || []).filter(r => r.uid === uid).forEach(r => add(r.score, XP_PRAK.video));
+  (ds.taskSubs || []).filter(r => r.uid === uid).forEach(r => add(r.score, XP_PRAK.tugas));
+  return {got, max, n, pct: max ? Math.round(got / max * 100) : null};
+};
 const totalXpOf = ds => visibleQ(ds.questions).reduce((a, q) => a + q.xp, 0);
 function topicStats(uid, ds) {
   const r = {};
@@ -330,7 +341,7 @@ function pengujiHtml(uj) {
     + (st.date ? `<div class="small">Tanggal ujikom: ${fmtDate(st.date)}</div>` : "");
 }
 function cardHtml(prof, ds, att) {
-  const uid = prof.id, xp = xpFor(uid, ds), tot = totalXpOf(ds), ready = tot ? Math.round(xp / tot * 100) : 0;
+  const uid = prof.id, xp = xpFor(uid, ds), tot = totalXpOf(ds), ready = tot ? Math.round(xp / tot * 100) : 0, px = praktekXp(uid, ds), xpAll = xp + px.got;
   const prak = ds.practice.filter(p => p.uid === uid), comps = ds.competency.filter(c => c.uid === uid);
   const tsk = ds.taskSubs.filter(t => t.uid === uid && t.score != null).map(t => t.score);
   const simBest = simBestOf(ds.simResults.filter(r => r.uid === uid)), uj = (ds.ujikom || []).find(x => x.uid === uid || x.id === uid);
@@ -339,7 +350,7 @@ function cardHtml(prof, ds, att) {
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><h1>KARTU HASIL BELAJAR · TSM27</h1><div class="small">Dicetak ${fmtDate(today())}</div></div>${avatar(prof, 72)}</div>
     <table style="margin-top:10px">${[["Nama", prof.name], ["NIS / absen", prof.nis], ["Kelas", prof.kelas]].map(([k, v]) => `<tr><td class="small" style="width:35%">${k}</td><td><b>${esc(v) || "-"}</b></td></tr>`).join("")}</table>
     <h3>Ringkasan</h3>
-    <table>${[["Kesiapan teori", ready + "% (" + xp + " dari " + tot + " XP)"], ["Level", Math.floor(xp / XP_PER_LEVEL) + 1],
+    <table>${[["Kesiapan teori", ready + "% (" + xp + " dari " + tot + " XP)"], ["Kesiapan praktek", px.max ? px.pct + "% (" + px.got + " dari " + px.max + " XP dari " + px.n + " nilai)" : "Belum ada nilai"], ["Level", Math.floor(xpAll / XP_PER_LEVEL) + 1 + " (" + xpAll + " XP)"],
       ["Rata-rata nilai praktek", avg(prak.filter(p => p.score != null).map(p => p.score)) ?? "-"], ["Rata-rata nilai tugas", avg(tsk) ?? "-"],
       ["Simulasi ujian terbaik", simBest || "-"], ["Kompetensi tuntas", done + " dari " + ds.units.length],
       ["Kehadiran", `Hadir ${ac.H} · Izin ${ac.I} · Sakit ${ac.S} · Alpa ${ac.A}`]].map(([k, v]) => `<tr><td class="small" style="width:45%">${k}</td><td><b>${esc(v)}</b></td></tr>`).join("")}</table>
@@ -404,10 +415,10 @@ const ring = (pct, label) => { const r = 26, c = 2 * Math.PI * r; return `<svg w
 
 /* ---- Beranda ---- */
 async function pHome(prof) {
-  const ds = await loadAll("questions", "submissions", "units", "competency", "announcements", "assignments", "taskSubs", "schedule", "attendance", "simResults", "ujikom", "notes", "simPrak");
+  const ds = await loadAll("questions", "submissions", "units", "competency", "announcements", "assignments", "taskSubs", "schedule", "attendance", "simResults", "ujikom", "notes", "simPrak", "practice", "packs", "pracScores");
   await ensureKeys([...ds.submissions.map(s => s.qid), ...ds.simResults.filter(r => r.score == null).flatMap(r => r.qids || [])]);
   const exam = await getSet("exam");
-  const t = today(), xp = xpFor(me.uid, ds), tot = totalXpOf(ds), ready = tot ? Math.round(xp / tot * 100) : 0;
+  const t = today(), xpT = xpFor(me.uid, ds), tot = totalXpOf(ds), ready = tot ? Math.round(xpT / tot * 100) : 0, px = praktekXp(me.uid, ds), xp = xpT + px.got;
   const level = Math.floor(xp / XP_PER_LEVEL) + 1, inLevel = xp % XP_PER_LEVEL, streak = streakOf(ds.submissions);
   const kompDone = ds.units.filter(u => ds.competency.some(c => c.unitId === u.id && c.status === "K")).length;
   const bd = badgesOf({streak, xp, hadir: attCounts(ds.attendance).H, kompDone, kompTotal: ds.units.length, simBest: simBestOf(ds.simResults)});
@@ -422,8 +433,10 @@ async function pHome(prof) {
   return `<div class="hero"><div style="display:flex;gap:12px;align-items:center">${avatar(prof, 56)}<div><div style="opacity:.85;font-size:13px">${greetingWord()},</div>
       <div style="font-size:20px;font-weight:700">${esc((prof.name || "").split(" ")[0])}</div><div style="font-size:12px;opacity:.85">${esc(prof.kelas)} · NIS ${esc(prof.nis)}</div></div></div>
     <div style="display:flex;align-items:center;gap:14px;margin-top:14px">${ring(inLevel, level)}<div style="flex:1"><div style="font-weight:700">Level ${level} · ${xp} XP</div>
+      <div class="small" style="color:#e0e7ff">${xpT} XP teori${px.n ? " + " + px.got + " XP praktek" : ""}</div>
       <div class="small" style="color:#e0e7ff">${XP_PER_LEVEL - inLevel} XP lagi ke level ${level + 1}</div>
-      <div style="margin-top:6px;font-size:13px">Kesiapan ujian <b>${ready}%</b></div><div class="bar" style="background:#ffffff40;height:10px"><div style="width:${ready}%;background:#fde68a"></div></div></div></div>
+      <div style="margin-top:6px;font-size:13px">Kesiapan teori <b>${ready}%</b></div><div class="bar" style="background:#ffffff40;height:10px"><div style="width:${ready}%;background:#fde68a"></div></div>
+      <div style="margin-top:6px;font-size:13px">Kesiapan praktek <b>${px.pct == null ? "belum ada nilai" : px.pct + "%"}</b></div><div class="bar" style="background:#ffffff40;height:10px"><div style="width:${px.pct || 0}%;background:#86efac"></div></div></div></div>
     <div style="margin-top:12px;font-size:13px">🔥 Streak <b>${streak} hari</b> ${bd.map(b => `<span title="${b[1]}">${b[0]}</span>`).join(" ")}</div></div>
     ${ds.ujikom[0] ? `<div class="card" style="text-align:center;border:2px solid ${ds.ujikom[0].result === "lulus" ? "#16a34a" : "#dc2626"}"><div class="small">Hasil Uji Kompetensi</div><div style="font-size:26px;font-weight:800;color:${ds.ujikom[0].result === "lulus" ? "#16a34a" : "#dc2626"}">${ds.ujikom[0].result === "lulus" ? "🎉 KOMPETEN / LULUS" : "BELUM LULUS"}</div>${ds.ujikom[0].note ? `<div class="small">${esc(ds.ujikom[0].note)}</div>` : ""}</div>` : ""}
     ${ds.notes.length ? `<div class="card" style="border-left:5px solid #7c3aed"><h2>💬 Catatan dari guru</h2>${[...ds.notes].sort((a, b) => tsOf(b.at) - tsOf(a.at)).slice(0, 5).map(n => `<div class="item"><span>${esc(n.text)}<br><span class="small">${tsOf(n.at) ? new Date(tsOf(n.at) * 1000).toLocaleDateString("id-ID") : ""}</span></span></div>`).join("")}</div>` : ""}
@@ -706,7 +719,7 @@ A.psave = async () => {
   delete cache.prof; S.photo = null; S.page = "home"; toast("Profil tersimpan"); render();
 };
 async function pKartu(prof) {
-  const ds = await loadAll("questions", "submissions", "practice", "competency", "units", "taskSubs", "assignments", "simResults", "attendance", "ujikom");
+  const ds = await loadAll("questions", "submissions", "practice", "competency", "units", "taskSubs", "assignments", "simResults", "attendance", "ujikom", "simPrak", "packs", "pracScores");
   await ensureKeys([...ds.submissions.map(s => s.qid), ...ds.simResults.filter(r => r.score == null).flatMap(r => r.qids || [])]);
   await getSet("ujikom");
   return `<div class="noprint">${backBtn()}</div>` + cardHtml(prof, ds, ds.attendance);
@@ -865,15 +878,15 @@ async function tHome() {
 
 /* ---- Rekap & detail ---- */
 async function tRekap() {
-  const ds = await loadAll("users", "questions", "submissions", "practice", "competency", "units", "taskSubs", "simResults", "simPrak");
+  const ds = await loadAll("users", "questions", "submissions", "practice", "competency", "units", "taskSubs", "simResults", "simPrak", "packs", "pracScores");
   await teacherKeys();
   const att = await attMonth(today().slice(0, 7)), studs = studentsOf(ds), tot = totalXpOf(ds);
   const rows = studs.map(s => {
-    const xp = xpFor(s.id, ds), ready = tot ? Math.round(xp / tot * 100) : 0, ac = attCounts(att.filter(a => a.uid === s.id));
-    return {s, xp, ready, prak: avg(ds.practice.filter(p => p.uid === s.id && p.score != null).map(p => p.score)), tugas: avg(ds.taskSubs.filter(x => x.uid === s.id && x.score != null).map(x => x.score)),
+    const xp = xpFor(s.id, ds), ready = tot ? Math.round(xp / tot * 100) : 0, ac = attCounts(att.filter(a => a.uid === s.id)), px = praktekXp(s.id, ds);
+    return {s, xp, px, ready, prak: avg(ds.practice.filter(p => p.uid === s.id && p.score != null).map(p => p.score)), tugas: avg(ds.taskSubs.filter(x => x.uid === s.id && x.score != null).map(x => x.score)),
       sim: simBestOf(ds.simResults.filter(r => r.uid === s.id)), spr: spAvg(ds.simPrak.find(x => x.id === s.id)), komp: ds.units.filter(u => ds.competency.some(c => c.uid === s.id && c.unitId === u.id && c.status === "K")).length, ac};
   });
-  S.csvRekap = [["Nama", "NIS", "Kelas", "Kesiapan %", "XP", "Praktek", "Tugas", "Simulasi terbaik", "Sim. praktek (rata-rata)", "Kompeten", "Hadir bln ini", "Izin", "Sakit", "Alpa"], ...rows.map(r => [r.s.name, r.s.nis, r.s.kelas, r.ready, r.xp, r.prak ?? "", r.tugas ?? "", r.sim || "", r.spr ?? "", r.komp + "/" + ds.units.length, r.ac.H, r.ac.I, r.ac.S, r.ac.A])];
+  S.csvRekap = [["Nama", "NIS", "Kelas", "Kesiapan teori %", "XP teori", "XP praktek", "Kesiapan praktek %", "Praktek", "Tugas", "Simulasi terbaik", "Sim. praktek (rata-rata)", "Kompeten", "Hadir bln ini", "Izin", "Sakit", "Alpa"], ...rows.map(r => [r.s.name, r.s.nis, r.s.kelas, r.ready, r.xp, r.px.got, r.px.pct ?? "", r.prak ?? "", r.tugas ?? "", r.sim || "", r.spr ?? "", r.komp + "/" + ds.units.length, r.ac.H, r.ac.I, r.ac.S, r.ac.A])];
   return `<div class="card"><div class="item" style="border:0;padding:0"><h2>Rekap ${studs.length} murid</h2><button class="alt" data-act="csvrekap">CSV</button></div><div style="overflow-x:auto"><table>
     <tr><th>Nama</th><th>Siap</th><th>Prak</th><th>Tgs</th><th>Sim</th><th>SPr</th><th>Komp</th><th>Hdr</th></tr>
     ${rows.map(r => `<tr data-act="detail" data-u="${r.s.id}" style="cursor:pointer"><td>${esc(r.s.name)}<br><span class="small">${esc(r.s.kelas)}</span></td><td style="color:${r.ready < WARN_BELOW ? "#dc2626" : "#16a34a"};font-weight:700">${r.ready}%</td><td>${r.prak ?? "-"}</td><td>${r.tugas ?? "-"}</td><td>${r.sim || "-"}</td><td>${r.spr ?? "-"}</td><td>${r.komp}/${ds.units.length}</td><td>${r.ac.H}</td></tr>`).join("")}</table></div>
@@ -882,7 +895,7 @@ async function tRekap() {
 A.csvrekap = () => downloadCsv(S.csvRekap, "rekap-tsm27.csv");
 A.detail = el => { S.tab = "rekap"; S.profUid = el.dataset.u; render(); };
 async function tDetail() {
-  const ds = await loadAll("users", "questions", "submissions", "practice", "competency", "units", "taskSubs", "assignments", "simResults", "notes", "logbook", "ujikom", "simPrak");
+  const ds = await loadAll("users", "questions", "submissions", "practice", "competency", "units", "taskSubs", "assignments", "simResults", "notes", "logbook", "ujikom", "simPrak", "packs", "pracScores");
   await teacherKeys();
   const prof = ds.users.find(u => u.id === S.profUid), att = await attOf(S.profUid); await getSet("ujikom");
   if (!prof) { S.profUid = null; return tRekap(); }
