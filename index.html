@@ -204,7 +204,7 @@ const SRC = {
   taskSubs: () => isTeacher ? collection(db, "taskSubs") : ownQ("taskSubs"),
   simResults: () => isTeacher ? collection(db, "simResults") : ownQ("simResults"),
   attendance: () => ownQ("attendance"),
-  grades: () => collection(db, "grades"), nilaiPub: () => collection(db, "nilaiPub"), remedReq: () => isTeacher ? collection(db, "remedReq") : ownQ("remedReq")
+  labResults: () => isTeacher ? collection(db, "labResults") : ownQ("labResults"), grades: () => collection(db, "grades"), nilaiPub: () => collection(db, "nilaiPub"), remedReq: () => isTeacher ? collection(db, "remedReq") : ownQ("remedReq")
 };
 const load = async (n, force) => {
   if (n === "simPrak" && !isTeacher) { if (force || !cache[n]) { try { const d = await getDoc(doc(db, "simPrak", me.uid)); cache[n] = d.exists() ? [{id: d.id, ...d.data()}] : []; } catch (e) { cache[n] = []; } } return cache[n]; }
@@ -254,7 +254,7 @@ const xpFor = (uid, ds) => {
   return ds.submissions.filter(s => s.uid === uid && qBy[s.qid] && (qBy[s.qid].mode || "harian") === "harian" && keyCache[s.qid] === s.choice).reduce((a, s) => a + qBy[s.qid].xp, 0);
 };
 /* XP praktek: hanya nilai yang sudah ada/diumumkan. Simulasi praktek maks 50, video praktek 30, tugas 20. Belum dinilai tidak dihitung. */
-const XP_PRAK = {sim: 50, video: 30, tugas: 20};
+const XP_PRAK = {sim: 50, video: 30, tugas: 20, lab: 20};
 const praktekXp = (uid, ds) => {
   let got = 0, max = 0, n = 0;
   const add = (score, m) => { if (score == null || score === "" || isNaN(+score)) return; got += Math.round(Math.min(100, Math.max(0, +score)) / 100 * m); max += m; n++; };
@@ -262,6 +262,7 @@ const praktekXp = (uid, ds) => {
   (ds.pracScores || []).filter(r => r.uid === uid && r.published === true).forEach(r => { const pk = (ds.packs || []).find(x => x.id === r.packId); if (pk) add(spAvg(r, jobsOf(pk)), XP_PRAK.sim); });
   (ds.practice || []).filter(r => r.uid === uid).forEach(r => add(r.score, XP_PRAK.video));
   (ds.taskSubs || []).filter(r => r.uid === uid).forEach(r => add(r.score, XP_PRAK.tugas));
+  (ds.labResults || []).filter(r => r.uid === uid).forEach(r => add(r.score, labMax(r.sys || "")));
   return {got, max, n, pct: max ? Math.round(got / max * 100) : null};
 };
 const simPrakAvg = (uid, ds) => { // rata-rata simulasi praktek yang sudah diumumkan (4 job awal + paket praktek)
@@ -408,13 +409,13 @@ onAuthStateChanged(auth, async user => {
 const sNav = () => `<div class="nav">${[["home", "🏠", "Beranda"], ["soal", "📝", "Soal"], ["tugas", "📚", "Tugas"], ["absen", "📍", "Absen"], ["profil", "👤", "Profil"]]
   .map(([k, i, l]) => `<button data-act="go" data-p="${k}" class="${S.page === k ? "on" : ""}"><span>${i}</span>${l}</button>`).join("")}</div>`;
 const backBtn = () => `<button class="alt" data-act="go" data-p="home" style="margin-bottom:10px">← Beranda</button>`;
-A.go = el => { if (S.exam && S.exam.phase === "run" && el.dataset.p !== "simulasi" && el.dataset.p !== "ujian") return toast("Selesaikan ujian dulu"); S.page = el.dataset.p; window.scrollTo(0, 0); render(); };
+A.go = el => { if (el.dataset.p === "lab") { S.lab = null; S.ts = null; S.kq = null; } if (S.exam && S.exam.phase === "run" && el.dataset.p !== "simulasi" && el.dataset.p !== "ujian") return toast("Selesaikan ujian dulu"); S.page = el.dataset.p; window.scrollTo(0, 0); render(); };
 
 async function studentRender() {
   loading("TSM27");
   const prof = await ensureProfile();
   if (!prof.nis || !prof.kelas) S.page = "profil";
-  const pages = {home: pHome, soal: pSoal, simulasi: pSim, simprak: pSimPrak, ujian: pExam, prakpack: pPackPrak, praktek: pPraktek, tugas: pTugas, logbook: pLogbook, izin: pIzin, remed: pRemed, nilaiujian: pNilaiUjian, grafik: pGrafik, absen: pAbsen, jadwal: pJadwal, kompetensi: pKomp, profil: pProfil, kartu: pKartu};
+  const pages = {home: pHome, soal: pSoal, simulasi: pSim, simprak: pSimPrak, ujian: pExam, prakpack: pPackPrak, praktek: pPraktek, tugas: pTugas, logbook: pLogbook, izin: pIzin, lab: pLab, remed: pRemed, nilaiujian: pNilaiUjian, grafik: pGrafik, absen: pAbsen, jadwal: pJadwal, kompetensi: pKomp, profil: pProfil, kartu: pKartu};
   const html = await (pages[S.page] || pHome)(prof);
   shell(esc((prof.name || me.displayName || "Murid").split(" ")[0]), html, sNav());
 }
@@ -423,7 +424,7 @@ const ring = (pct, label) => { const r = 26, c = 2 * Math.PI * r; return `<svg w
 
 /* ---- Beranda ---- */
 async function pHome(prof) {
-  const ds = await loadAll("questions", "submissions", "units", "competency", "announcements", "assignments", "taskSubs", "schedule", "attendance", "simResults", "ujikom", "notes", "simPrak", "practice", "packs", "pracScores", "nilaiPub");
+  const ds = await loadAll("questions", "submissions", "units", "competency", "announcements", "assignments", "taskSubs", "schedule", "attendance", "simResults", "ujikom", "notes", "simPrak", "practice", "packs", "pracScores", "nilaiPub", "labResults");
   await ensureKeys([...ds.submissions.map(s => s.qid), ...ds.simResults.filter(r => r.score == null).flatMap(r => r.qids || [])]);
   const exam = await getSet("exam");
   const t = today(), xpT = xpFor(me.uid, ds), tot = totalXpOf(ds), ready = tot ? Math.round(xpT / tot * 100) : 0, px = praktekXp(me.uid, ds), xp = xpT + px.got;
@@ -462,6 +463,7 @@ async function pHome(prof) {
       ${tile("kompetensi", "✅", "Kompetensi", kompDone + " dari " + ds.units.length + " tuntas", "#6366f1,#4338ca")}
       ${tile("jadwal", "🗓", "Jadwal", nextEv ? esc(nextEv.title) + " · " + fmtShort(nextEv.date) : "Belum ada jadwal", "#ec4899,#be185d")}
       ${tile("izin", "✉️", "Izin / Sakit", "Ajukan keterangan", "#64748b,#475569")}
+      ${tile("lab", "🔌", "Lab Kelistrikan", "Simulasi merangkai kabel", "#f59e0b,#b45309")}
       ${tile("remed", "🔁", "Remedial", "Ajukan perbaikan nilai", "#a855f7,#7e22ce")}
       ${tile("kartu", "🎓", "Kartu Hasil", "Ringkasan & cetak", "#f97316,#ea580c")}
     </div>
@@ -765,7 +767,7 @@ A.psave = async () => {
   delete cache.prof; S.photo = null; S.page = "home"; toast("Profil tersimpan"); render();
 };
 async function pKartu(prof) {
-  const ds = await loadAll("questions", "submissions", "practice", "competency", "units", "taskSubs", "assignments", "simResults", "attendance", "ujikom", "simPrak", "packs", "pracScores");
+  const ds = await loadAll("questions", "submissions", "practice", "competency", "units", "taskSubs", "assignments", "simResults", "attendance", "ujikom", "simPrak", "packs", "pracScores", "labResults");
   await ensureKeys([...ds.submissions.map(s => s.qid), ...ds.simResults.filter(r => r.score == null).flatMap(r => r.qids || [])]);
   await getSet("ujikom");
   return `<div class="noprint">${backBtn()}</div>` + cardHtml(prof, ds, ds.attendance);
@@ -886,6 +888,370 @@ async function pPackPrak() {
   return `<button class="alt" data-act="go" data-p="simulasi" style="margin-bottom:10px">← Menu simulasi</button><div class="card"><h2>${p ? esc(p.title) : "Simulasi Praktek"}</h2>
     ${r && p ? `<div class="small" style="margin-bottom:6px">${r.date ? "Dilaksanakan " + fmtDate(r.date) : ""}</div>${spCharts(r, jobsOf(p))}${r.note ? `<p class="small">Catatan guru: ${esc(r.note)}</p>` : ""}<p class="small">Garis kuning putus-putus adalah batas nilai ${BATAS}. Ini catatan pendamping, bukan nilai rapor resmi.</p>` : '<p class="small">Hasil belum diumumkan oleh guru.</p>'}</div>`;
 }
+/* =================== LAB KELISTRIKAN: merangkai kabel, cari gangguan, kuis komponen =================== */
+const labMax = sys => /^(ts|kq)_/.test(sys) ? 10 : 20; // XP maksimum per entri
+function labAvg(uid, ds) { // rata-rata dari tiga kelompok: merangkai, cari gangguan, kuis
+  const g = {r: [], t: [], k: []};
+  (ds.labResults || []).filter(r => r.uid === uid).forEach(r => g[/^ts_/.test(r.sys) ? "t" : /^kq_/.test(r.sys) ? "k" : "r"].push(+r.score));
+  const m = Object.values(g).filter(a => a.length).map(a => a.reduce((x, y) => x + y, 0) / a.length);
+  return m.length ? m.reduce((x, y) => x + y, 0) / m.length : null;
+}
+const c_ = (id, name, x, y, w, h, side, terms, extra = {}) => ({id, name, x, y, w, h, side, terms, ...extra});
+const SW = (k, n, on = "ON", off = "OFF") => [k, n, on, off];
+const LAB = {
+  penerangan: {
+    title: "Sistem Penerangan", h: 256, minWires: 6,
+    intro: "Rangkai kabel dari aki sampai lampu kepala, lalu kembali ke massa. Ketuk satu titik, lalu titik lain untuk menyambungnya.",
+    comps: [c_("aki", "Aki 12V", 10, 16, 80, 72, "r", [["aki_p", "+"], ["aki_n", "−"]]), c_("sek", "Sekring", 10, 108, 80, 56, "r", [["sek_i", "masuk"], ["sek_o", "keluar"]]), c_("kun", "Kunci kontak", 10, 184, 80, 56, "r", [["kun_i", "masuk"], ["kun_o", "keluar"]]),
+      c_("mas", "Massa rangka", 230, 16, 80, 40, "l", [["mas", "massa"]]), c_("sak", "Saklar lampu", 230, 108, 80, 56, "l", [["sak_i", "masuk"], ["sak_o", "keluar"]]), c_("lam", "Lampu kepala", 230, 184, 80, 56, "l", [["lam_p", "+"], ["lam_n", "−"]], {icon: ["💡", "⚫"], on: s => s.lit("lam"), glow: 1})],
+    switches: [SW("kun", "Kunci kontak"), SW("sak", "Saklar lampu")], removables: [["sek", "sekring"]],
+    inner: [["sek_i", "sek_o", "rm:sek"], ["kun_i", "kun_o", "kun"], ["sak_i", "sak_o", "sak"]],
+    src: "aki_p", gnd: "aki_n", loads: [{id: "lam", p: "lam_p", n: "lam_n"}],
+    ok: s => s.lit("lam"), status: s => [["Lampu kepala", s.lit("lam") ? "MENYALA" : "MATI", s.lit("lam")]],
+    base: {sw: {kun: 1, sak: 1}, fn: s => s.lit("lam") && !s.short},
+    checks: [
+      {t: "Tidak ada korslet", neg: 1, hint: "Kabel positif aki tidak boleh bertemu kabel negatif/massa tanpa melewati lampu.", cases: [{sw: {kun: 1, sak: 1}, fn: s => !s.short}]},
+      {t: "Lampu menyala saat kunci ON dan saklar ON", hint: "Jalur: aki (+) → sekring → kunci kontak → saklar → lampu (+), lalu lampu (−) → massa → aki (−).", cases: [{sw: {kun: 1, sak: 1}, fn: s => s.lit("lam")}]},
+      {t: "Lampu mati saat kunci kontak OFF", base: 1, hint: "Kunci kontak harus berada di jalur arus.", cases: [{sw: {kun: 0, sak: 1}, fn: s => !s.lit("lam")}]},
+      {t: "Lampu mati saat saklar lampu OFF", base: 1, hint: "Saklar lampu harus berada di jalur arus.", cases: [{sw: {kun: 1, sak: 0}, fn: s => !s.lit("lam")}]},
+      {t: "Sekring ada di jalur (lampu mati bila sekring dilepas)", base: 1, hint: "Sekring harus dipasang seri di jalur positif.", cases: [{sw: {kun: 1, sak: 1}, rm: {sek: 1}, fn: s => !s.lit("lam")}]}]
+  },
+  pengisian: {
+    title: "Sistem Pengisian", h: 272, minWires: 6,
+    intro: "Spul pengisian menghasilkan arus bolak-balik (AC). Kiprok mengubahnya menjadi DC dan mengisi aki lewat sekring. Sambungkan semuanya dengan benar.",
+    comps: [c_("spl", "Spul pengisian (AC)", 10, 16, 80, 72, "r", [["spl_a", "AC 1"], ["spl_b", "AC 2"]]), c_("sek", "Sekring", 10, 108, 80, 56, "r", [["sek_i", "masuk"], ["sek_o", "keluar"]]), c_("aki", "Aki 12V", 10, 184, 80, 72, "r", [["aki_p", "+"], ["aki_n", "−"]], {icon: ["🔋⚡", "🔋"], on: s => LAB.pengisian.ok(s)}),
+      c_("kip", "Kiprok", 230, 16, 80, 112, "l", [["kip_a", "AC 1"], ["kip_b", "AC 2"], ["kip_p", "B+ (DC)"], ["kip_g", "massa"]]), c_("mas", "Massa rangka", 230, 148, 80, 40, "l", [["mas", "massa"]])],
+    switches: [], removables: [["sek", "sekring"]], inner: [["sek_i", "sek_o", "rm:sek"]],
+    src: "aki_p", gnd: "aki_n", loads: [],
+    ok: s => ((s.same("spl_a", "kip_a") && s.same("spl_b", "kip_b")) || (s.same("spl_a", "kip_b") && s.same("spl_b", "kip_a"))) && !s.same("kip_a", "kip_b") && !s.same("spl_a", "spl_b") && s.same("kip_p", "aki_p") && s.same("kip_g", "aki_n") && !s.short,
+    status: s => [["Pengisian aki", LAB.pengisian.ok(s) ? "AKTIF (aki terisi)" : "TIDAK MENGISI", LAB.pengisian.ok(s)]],
+    checks: [
+      {t: "Tidak ada korslet", neg: 1, hint: "Kutub + dan − aki tidak boleh tersambung langsung.", cases: [{fn: s => !s.short}]},
+      {t: "Dua kabel spul tersambung ke dua terminal AC kiprok", hint: "Spul AC 1 dan AC 2 masing-masing ke AC 1 dan AC 2 kiprok (urutan boleh tertukar, tapi tidak boleh keduanya ke satu terminal).", cases: [{fn: s => ((s.same("spl_a", "kip_a") && s.same("spl_b", "kip_b")) || (s.same("spl_a", "kip_b") && s.same("spl_b", "kip_a"))) && !s.same("kip_a", "kip_b") && !s.same("spl_a", "spl_b")}]},
+      {t: "Keluaran B+ kiprok sampai ke aki (+) lewat sekring", hint: "B+ kiprok → sekring → aki (+). Sekring harus ada di jalur.", cases: [{fn: s => s.same("kip_p", "aki_p")}, {rm: {sek: 1}, fn: s => !s.same("kip_p", "aki_p")}]},
+      {t: "Massa kiprok tersambung ke aki (−)", hint: "Terminal massa kiprok ke massa rangka, lalu aki (−) juga ke massa rangka.", cases: [{fn: s => s.same("kip_g", "aki_n")}]},
+      {t: "Tidak ada salah sambung (spul/kiprok AC tidak menyentuh kutub aki)", neg: 1, hint: "Terminal AC tidak boleh tersambung ke aki (+) atau massa.", cases: [{fn: s => !["aki_p", "aki_n"].some(a => ["spl_a", "spl_b", "kip_a", "kip_b"].some(t => s.same(t, a)))}]}]
+  },
+  starter: {
+    title: "Sistem Starter", h: 280, minWires: 8,
+    intro: "Tombol starter hanya mengalirkan arus kecil ke kumparan relay (kaki 85 dan 86). Kontak relay (kaki 30 masuk dari aki, kaki 87 keluar ke motor) yang menyambungkan arus besar.",
+    comps: [c_("aki", "Aki 12V", 10, 16, 80, 72, "r", [["aki_p", "+"], ["aki_n", "−"]]), c_("kun", "Kunci kontak", 10, 108, 80, 56, "r", [["kun_i", "masuk"], ["kun_o", "keluar"]]), c_("tom", "Tombol starter", 10, 184, 80, 56, "r", [["tom_i", "masuk"], ["tom_o", "keluar"]]),
+      c_("rel", "Relay starter", 230, 16, 80, 120, "l", [["rel_c1", "86"], ["rel_c2", "85"], ["rel_b", "30"], ["rel_m", "87"]], {icon: ["🧲", "○"], on: s => (s.same("rel_c1", "aki_p") && s.same("rel_c2", "aki_n")) || (s.same("rel_c2", "aki_p") && s.same("rel_c1", "aki_n"))}), c_("mot", "Motor starter", 230, 156, 80, 56, "l", [["mot_p", "+"], ["mot_n", "−"]], {icon: ["🔄", "⏹"], on: s => s.lit("mot"), glow: 1}), c_("mas", "Massa rangka", 230, 228, 80, 40, "l", [["mas", "massa"]])],
+    switches: [SW("kun", "Kunci kontak"), SW("tom", "Tombol starter", "DITEKAN", "LEPAS")], removables: [["relay", "relay"]],
+    inner: [["kun_i", "kun_o", "kun"], ["tom_i", "tom_o", "tom"]],
+    dyn: ({same, rm}) => (!rm.relay && ((same("rel_c1", "aki_p") && same("rel_c2", "aki_n")) || (same("rel_c2", "aki_p") && same("rel_c1", "aki_n")))) ? [["rel_b", "rel_m"]] : [],
+    src: "aki_p", gnd: "aki_n", loads: [{id: "mot", p: "mot_p", n: "mot_n"}],
+    ok: s => s.lit("mot"), status: s => [["Motor starter", s.lit("mot") ? "BERPUTAR" : "DIAM", s.lit("mot")]],
+    base: {sw: {kun: 1, tom: 1}, fn: s => s.lit("mot") && !s.short},
+    checks: [
+      {t: "Tidak ada korslet", neg: 1, hint: "Aki (+) tidak boleh bertemu aki (−) tanpa melewati motor atau kumparan relay.", cases: [{sw: {kun: 1, tom: 1}, fn: s => !s.short}]},
+      {t: "Motor berputar saat kunci ON dan tombol ditekan", hint: "Rangkaian kontrol: aki (+) → kunci → kaki 86; kaki 85 → tombol → massa. Rangkaian daya: aki (+) → kaki 30; kaki 87 → motor (+); motor (−) → massa.", cases: [{sw: {kun: 1, tom: 1}, fn: s => s.lit("mot")}]},
+      {t: "Motor diam saat kunci kontak OFF", base: 1, hint: "Kunci kontak harus berada di rangkaian kontrol relay (kaki 85/86).", cases: [{sw: {kun: 0, tom: 1}, fn: s => !s.lit("mot")}]},
+      {t: "Motor diam saat tombol starter dilepas", base: 1, hint: "Tombol starter harus berada di rangkaian kontrol relay (kaki 85/86).", cases: [{sw: {kun: 1, tom: 0}, fn: s => !s.lit("mot")}]},
+      {t: "Arus besar lewat relay (motor diam bila relay dilepas)", base: 1, hint: "Motor tidak boleh tersambung langsung ke aki; arus besarnya harus lewat kontak relay (kaki 30 ke 87).", cases: [{sw: {kun: 1, tom: 1}, rm: {relay: 1}, fn: s => !s.lit("mot")}]}]
+  },
+  relay_umum: {
+    title: "Relay 4 Kaki (85, 86, 30, 87)", h: 280, minWires: 8,
+    intro: "Relay 4 kaki: 85 dan 86 adalah kumparan (koil) penggerak, 30 adalah masuk arus beban dari aki, 87 adalah keluar ke beban (normal terbuka). Rangkai relay untuk menyalakan klakson dengan saklar kecil.",
+    comps: [c_("aki", "Aki 12V", 10, 16, 80, 72, "r", [["aki_p", "+"], ["aki_n", "−"]]), c_("sek", "Sekring", 10, 108, 80, 56, "r", [["sek_i", "masuk"], ["sek_o", "keluar"]]), c_("sak", "Tombol klakson", 10, 184, 80, 56, "r", [["sak_i", "masuk"], ["sak_o", "keluar"]]),
+      c_("rel", "Relay", 230, 16, 80, 120, "l", [["r86", "86"], ["r85", "85"], ["r30", "30"], ["r87", "87"]], {icon: ["🧲", "○"], on: s => (s.same("r86", "aki_p") && s.same("r85", "aki_n")) || (s.same("r85", "aki_p") && s.same("r86", "aki_n"))}), c_("bn", "Klakson", 230, 156, 80, 56, "l", [["bn_p", "+"], ["bn_n", "−"]], {icon: ["🔊", "🔈"], on: s => s.lit("bn"), glow: 1}), c_("mas", "Massa rangka", 230, 228, 80, 40, "l", [["mas", "massa"]])],
+    switches: [SW("sak", "Tombol klakson", "DITEKAN", "LEPAS")], removables: [["relay", "relay"], ["sek", "sekring"]],
+    inner: [["sek_i", "sek_o", "rm:sek"], ["sak_i", "sak_o", "sak"]],
+    dyn: ({same, rm}) => (!rm.relay && ((same("r86", "aki_p") && same("r85", "aki_n")) || (same("r85", "aki_p") && same("r86", "aki_n")))) ? [["r30", "r87"]] : [],
+    src: "aki_p", gnd: "aki_n", loads: [{id: "bn", p: "bn_p", n: "bn_n"}],
+    ok: s => s.lit("bn"), status: s => [["Klakson", s.lit("bn") ? "BUNYI" : "DIAM", s.lit("bn")]],
+    base: {sw: {sak: 1}, fn: s => s.lit("bn") && !s.short},
+    checks: [
+      {t: "Tidak ada korslet", neg: 1, hint: "Aki (+) tidak boleh tersambung langsung ke aki (−) atau massa tanpa melewati klakson atau kumparan.", cases: [{sw: {sak: 1}, fn: s => !s.short}]},
+      {t: "Klakson bunyi saat tombol ditekan", hint: "Kontrol: sekring → tombol → kaki 86, kaki 85 → massa. Daya: sekring → kaki 30, kaki 87 → klakson (+), klakson (−) → massa.", cases: [{sw: {sak: 1}, fn: s => s.lit("bn")}]},
+      {t: "Klakson diam saat tombol dilepas", base: 1, hint: "Tombol harus ada di rangkaian kumparan (kaki 85/86).", cases: [{sw: {sak: 0}, fn: s => !s.lit("bn")}]},
+      {t: "Arus klakson lewat kontak relay (diam bila relay dilepas)", base: 1, hint: "Klakson harus mendapat arus dari kaki 87, bukan langsung dari aki.", cases: [{sw: {sak: 1}, rm: {relay: 1}, fn: s => !s.lit("bn")}]},
+      {t: "Sekring ada di jalur (klakson diam bila sekring dilepas)", base: 1, hint: "Sekring harus melindungi jalur positif sebelum tombol dan relay.", cases: [{sw: {sak: 1}, rm: {sek: 1}, fn: s => !s.lit("bn")}]}]
+  },
+  pengapian: {
+    title: "Sistem Pengapian (CDI)", h: 372, minWires: 11,
+    intro: "Aki → kunci → saklar engine stop memberi daya ke CDI. Pulser memberi sinyal, CDI mengirim pulsa ke koil, koil menaikkan tegangan ke busi sehingga muncul percikan.",
+    comps: [c_("aki", "Aki 12V", 10, 16, 80, 72, "r", [["aki_p", "+"], ["aki_n", "−"]]), c_("kun", "Kunci kontak", 10, 108, 80, 56, "r", [["kun_i", "masuk"], ["kun_o", "keluar"]]), c_("kil", "Saklar engine stop", 10, 184, 80, 56, "r", [["kil_i", "masuk"], ["kil_o", "keluar"]]), c_("pul", "Pulser", 10, 260, 80, 56, "r", [["pul_a", "sinyal"], ["pul_b", "massa"]]),
+      c_("mas", "Massa rangka", 230, 16, 80, 40, "l", [["mas", "massa"]]), c_("cdi", "CDI", 230, 76, 80, 112, "l", [["cdi_p", "B+"], ["cdi_g", "massa"], ["cdi_s", "sinyal"], ["cdi_c", "ke koil"]], {icon: ["🟢", "⚪"], on: s => s.same("cdi_p", "aki_p") && s.same("cdi_g", "aki_n")}),
+      c_("koi", "Koil pengapian", 230, 208, 80, 84, "l", [["koi_p", "primer"], ["koi_g", "massa"], ["koi_s", "sekunder"]]), c_("bus", "Busi", 230, 312, 80, 56, "l", [["bus_p", "tengah"], ["bus_g", "massa"]], {icon: ["⚡", "·"], on: s => LAB.pengapian.ok(s), glow: 1})],
+    switches: [SW("kun", "Kunci kontak"), SW("kil", "Saklar engine stop", "RUN", "STOP")], removables: [],
+    inner: [["kun_i", "kun_o", "kun"], ["kil_i", "kil_o", "kil"]],
+    src: "aki_p", gnd: "aki_n", loads: [],
+    ok: s => s.same("cdi_p", "aki_p") && s.same("cdi_g", "aki_n") && s.same("cdi_s", "pul_a") && s.same("pul_b", "aki_n") && s.same("cdi_c", "koi_p") && s.same("koi_g", "aki_n") && s.same("koi_s", "bus_p") && s.same("bus_g", "aki_n") && !s.short,
+    status: s => [["CDI", s.same("cdi_p", "aki_p") && s.same("cdi_g", "aki_n") ? "DAPAT DAYA" : "TANPA DAYA", s.same("cdi_p", "aki_p") && s.same("cdi_g", "aki_n")], ["Busi", LAB.pengapian.ok(s) ? "PERCIK API" : "TIDAK ADA PERCIKAN", LAB.pengapian.ok(s)]],
+    base: {sw: {kun: 1, kil: 1}, fn: s => LAB.pengapian.ok(s)},
+    checks: [
+      {t: "Tidak ada korslet", neg: 1, hint: "Aki (+) tidak boleh bertemu aki (−) / massa langsung.", cases: [{sw: {kun: 1, kil: 1}, fn: s => !s.short}]},
+      {t: "CDI mendapat daya (B+ dari kunci + saklar stop, massa ke massa)", hint: "Aki (+) → kunci → saklar engine stop → CDI B+. Massa CDI ke massa rangka, aki (−) juga ke massa rangka.", cases: [{sw: {kun: 1, kil: 1}, fn: s => s.same("cdi_p", "aki_p") && s.same("cdi_g", "aki_n") && !s.short}]},
+      {t: "Busi memercikkan api saat kunci ON dan saklar di RUN", hint: "Lengkapi: pulser (sinyal → CDI, massa → massa), CDI ke koil primer, koil massa, koil sekunder ke busi tengah, busi massa ke massa rangka.", cases: [{sw: {kun: 1, kil: 1}, fn: s => LAB.pengapian.ok(s)}]},
+      {t: "Percikan mati saat kunci kontak OFF", base: 1, hint: "Kunci kontak harus seri di jalur B+ CDI.", cases: [{sw: {kun: 0, kil: 1}, fn: s => !LAB.pengapian.ok(s)}]},
+      {t: "Percikan mati saat saklar engine stop di STOP", base: 1, hint: "Saklar engine stop harus seri di jalur B+ CDI.", cases: [{sw: {kun: 1, kil: 0}, fn: s => !LAB.pengapian.ok(s)}]}]
+  },
+  sein: {
+    title: "Lampu Sein dan Flasher", h: 372, minWires: 10, blink: 1,
+    intro: "Flasher memutus dan menyambung arus secara berkala sehingga lampu sein berkedip. Flasher elektronik 3 kaki: B (dari aki), L (ke lampu), E (massa). Nyalakan sein kiri atau kanan dan lihat lampunya berkedip.",
+    comps: [c_("aki", "Aki 12V", 10, 16, 80, 72, "r", [["aki_p", "+"], ["aki_n", "−"]]), c_("sek", "Sekring", 10, 108, 80, 56, "r", [["sek_i", "masuk"], ["sek_o", "keluar"]]), c_("kun", "Kunci kontak", 10, 184, 80, 56, "r", [["kun_i", "masuk"], ["kun_o", "keluar"]]), c_("fl", "Flasher", 10, 260, 80, 96, "r", [["fl_b", "B"], ["fl_l", "L"], ["fl_e", "E"]], {icon: ["⏱️", "⏱️"], on: s => s.same("fl_b", "aki_p") && s.same("fl_e", "aki_n")}),
+      c_("mas", "Massa rangka", 230, 16, 80, 40, "l", [["mas", "massa"]]), c_("ss", "Saklar sein", 230, 76, 80, 96, "l", [["ss_c", "masuk"], ["ss_l", "kiri"], ["ss_r", "kanan"]]), c_("lk", "Sein kiri", 230, 192, 80, 56, "l", [["lk_p", "+"], ["lk_n", "−"]], {icon: ["🟠", "⚫"], on: s => s.lit("lk"), glow: 1}), c_("lr", "Sein kanan", 230, 268, 80, 56, "l", [["lr_p", "+"], ["lr_n", "−"]], {icon: ["🟠", "⚫"], on: s => s.lit("lr"), glow: 1})],
+    switches: [SW("kun", "Kunci kontak"), SW("kiri", "Sein kiri"), SW("kanan", "Sein kanan")], removables: [["sek", "sekring"], ["fl", "flasher"]],
+    inner: [["sek_i", "sek_o", "rm:sek"], ["kun_i", "kun_o", "kun"], ["ss_c", "ss_l", "kiri"], ["ss_c", "ss_r", "kanan"]],
+    dyn: ({same, sw, rm}) => (!rm.fl && sw.phase && same("fl_b", "aki_p") && same("fl_e", "aki_n")) ? [["fl_b", "fl_l"]] : [],
+    src: "aki_p", gnd: "aki_n", loads: [{id: "lk", p: "lk_p", n: "lk_n"}, {id: "lr", p: "lr_p", n: "lr_n"}],
+    ok: s => (s.p1 || s).lit("lk") || (s.p1 || s).lit("lr"),
+    status: s => ["lk", "lr"].map(k => [k === "lk" ? "Sein kiri" : "Sein kanan", s.p1.lit(k) && !s.p0.lit(k) ? "BERKEDIP" : s.p1.lit(k) && s.p0.lit(k) ? "MENYALA TERUS (flasher tidak bekerja)" : "MATI", s.p1.lit(k)]),
+    base: {sw: {kun: 1, kiri: 1, phase: 1}, fn: s => s.lit("lk") && !s.short},
+    checks: [
+      {t: "Tidak ada korslet", neg: 1, hint: "Aki (+) tidak boleh bertemu aki (−) tanpa melewati lampu sein.", cases: [{sw: {kun: 1, kiri: 1, kanan: 1, phase: 1}, fn: s => !s.short}]},
+      {t: "Sein kiri berkedip (menyala di fase ON, mati di fase OFF)", hint: "Aki (+) → sekring → kunci → flasher B; flasher L → saklar sein masuk; saklar kiri → sein kiri (+); sein (−) → massa; flasher E → massa.", cases: [{sw: {kun: 1, kiri: 1, phase: 1}, fn: s => s.lit("lk")}, {sw: {kun: 1, kiri: 1, phase: 0}, fn: s => !s.lit("lk")}]},
+      {t: "Sein kanan berkedip", hint: "Saklar sein kanan ke sein kanan (+), sein kanan (−) ke massa.", cases: [{sw: {kun: 1, kanan: 1, phase: 1}, fn: s => s.lit("lr")}, {sw: {kun: 1, kanan: 1, phase: 0}, fn: s => !s.lit("lr")}]},
+      {t: "Sein mati saat saklar sein di tengah", base: 1, hint: "Saklar sein harus ada di jalur arus menuju lampu.", cases: [{sw: {kun: 1, phase: 1}, fn: s => !s.lit("lk") && !s.lit("lr")}]},
+      {t: "Sein mati saat kunci kontak OFF", base: 1, hint: "Kunci kontak harus berada di jalur positif flasher.", cases: [{sw: {kun: 0, kiri: 1, phase: 1}, fn: s => !s.lit("lk")}]}]
+  },
+  dc_seri: {
+    title: "Rangkaian DC: Seri", h: 190, minWires: 4,
+    intro: "Rangkai dua lampu secara SERI dengan aki dan saklar. Pada rangkaian seri tegangan terbagi, jadi lampu menyala redup dan kalau satu lampu putus, lampu lain ikut mati. Coba lepas lampu untuk melihatnya.",
+    comps: [c_("aki", "Aki 12V", 10, 16, 80, 72, "r", [["aki_p", "+"], ["aki_n", "−"]]), c_("sak", "Saklar", 10, 108, 80, 56, "r", [["sak_i", "masuk"], ["sak_o", "keluar"]]), c_("l1", "Lampu 1", 230, 16, 80, 56, "l", [["l1_p", "+"], ["l1_n", "−"]], {icon: ["💡", "⚫"], on: s => s.lit("l1"), glow: 1}), c_("l2", "Lampu 2", 230, 92, 80, 56, "l", [["l2_p", "+"], ["l2_n", "−"]], {icon: ["💡", "⚫"], on: s => s.lit("l2"), glow: 1})],
+    switches: [SW("sak", "Saklar")], removables: [["l1", "lampu 1"], ["l2", "lampu 2"]], inner: [["sak_i", "sak_o", "sak"]],
+    src: "aki_p", gnd: "aki_n", loads: [{id: "l1", p: "l1_p", n: "l1_n"}, {id: "l2", p: "l2_p", n: "l2_n"}],
+    ok: s => s.lit("l1") && s.lit("l2"),
+    status: s => ["l1", "l2"].map((k, i) => ["Lampu " + (i + 1), s.lit(k) ? (s.dim(k) ? "MENYALA REDUP" : "MENYALA TERANG") : "MATI", s.lit(k)]),
+    base: {sw: {sak: 1}, fn: s => s.lit("l1") && s.lit("l2")},
+    checks: [
+      {t: "Tidak ada korslet", neg: 1, hint: "Aki (+) tidak boleh tersambung langsung ke aki (−).", cases: [{sw: {sak: 1}, fn: s => !s.short}]},
+      {t: "Kedua lampu menyala saat saklar ON", hint: "Aki (+) → saklar → lampu 1 → lampu 2 → aki (−).", cases: [{sw: {sak: 1}, fn: s => s.lit("l1") && s.lit("l2")}]},
+      {t: "Kedua lampu mati saat saklar OFF", base: 1, hint: "Saklar harus ada di jalur arus.", cases: [{sw: {sak: 0}, fn: s => !s.lit("l1") && !s.lit("l2")}]},
+      {t: "Lampu 2 ikut mati saat lampu 1 dilepas (ciri seri)", base: 1, hint: "Pada rangkaian seri, ujung lampu 1 disambung ke ujung lampu 2 sehingga arus hanya punya satu jalur.", cases: [{sw: {sak: 1}, rm: {l1: 1}, fn: s => !s.lit("l2")}]},
+      {t: "Lampu 1 ikut mati saat lampu 2 dilepas (ciri seri)", base: 1, hint: "Pada rangkaian seri, arus harus melewati kedua lampu secara berurutan.", cases: [{sw: {sak: 1}, rm: {l2: 1}, fn: s => !s.lit("l1")}]}]
+  },
+  dc_paralel: {
+    title: "Rangkaian DC: Paralel", h: 190, minWires: 5,
+    intro: "Rangkai dua lampu secara PARALEL. Tiap lampu mendapat tegangan penuh dari aki sehingga lebih terang, dan kalau satu lampu putus, lampu lain tetap menyala. Coba lepas lampu untuk melihatnya.",
+    comps: [c_("aki", "Aki 12V", 10, 16, 80, 72, "r", [["aki_p", "+"], ["aki_n", "−"]]), c_("sak", "Saklar", 10, 108, 80, 56, "r", [["sak_i", "masuk"], ["sak_o", "keluar"]]), c_("l1", "Lampu 1", 230, 16, 80, 56, "l", [["l1_p", "+"], ["l1_n", "−"]], {icon: ["💡", "⚫"], on: s => s.lit("l1"), glow: 1}), c_("l2", "Lampu 2", 230, 92, 80, 56, "l", [["l2_p", "+"], ["l2_n", "−"]], {icon: ["💡", "⚫"], on: s => s.lit("l2"), glow: 1})],
+    switches: [SW("sak", "Saklar")], removables: [["l1", "lampu 1"], ["l2", "lampu 2"]], inner: [["sak_i", "sak_o", "sak"]],
+    src: "aki_p", gnd: "aki_n", loads: [{id: "l1", p: "l1_p", n: "l1_n"}, {id: "l2", p: "l2_p", n: "l2_n"}],
+    ok: s => s.lit("l1") && s.lit("l2"),
+    status: s => ["l1", "l2"].map((k, i) => ["Lampu " + (i + 1), s.lit(k) ? (s.dim(k) ? "MENYALA REDUP" : "MENYALA TERANG") : "MATI", s.lit(k)]),
+    base: {sw: {sak: 1}, fn: s => s.lit("l1") && s.lit("l2")},
+    checks: [
+      {t: "Tidak ada korslet", neg: 1, hint: "Aki (+) tidak boleh tersambung langsung ke aki (−).", cases: [{sw: {sak: 1}, fn: s => !s.short}]},
+      {t: "Kedua lampu menyala saat saklar ON", hint: "Kedua lampu (+) ke jalur positif, kedua lampu (−) ke aki (−).", cases: [{sw: {sak: 1}, fn: s => s.lit("l1") && s.lit("l2")}]},
+      {t: "Kedua lampu mati saat saklar OFF", base: 1, hint: "Saklar harus ada di jalur positif bersama.", cases: [{sw: {sak: 0}, fn: s => !s.lit("l1") && !s.lit("l2")}]},
+      {t: "Lampu 2 tetap menyala saat lampu 1 dilepas (ciri paralel)", hint: "Setiap lampu harus punya jalur sendiri ke aki (+) dan aki (−).", cases: [{sw: {sak: 1}, rm: {l1: 1}, fn: s => s.lit("l2")}]},
+      {t: "Lampu 1 tetap menyala saat lampu 2 dilepas (ciri paralel)", hint: "Setiap lampu harus punya jalur sendiri ke aki (+) dan aki (−).", cases: [{sw: {sak: 1}, rm: {l2: 1}, fn: s => s.lit("l1")}]}]
+  },
+  ac: {
+    title: "Rangkaian AC (lampu dari spul)", h: 190, minWires: 4,
+    intro: "Pada banyak motor kecil, lampu kepala dinyalakan langsung dari spul penerangan (AC) lewat regulator. Arus AC tidak punya kutub + dan −, dan spul hanya menghasilkan listrik saat mesin hidup.",
+    comps: [c_("spl", "Spul penerangan (AC)", 10, 16, 80, 72, "r", [["spl_a", "AC 1"], ["spl_b", "AC 2"]]), c_("reg", "Regulator AC", 10, 108, 80, 56, "r", [["reg_i", "masuk"], ["reg_o", "keluar"]]), c_("sak", "Saklar lampu", 230, 16, 80, 56, "l", [["sak_i", "masuk"], ["sak_o", "keluar"]]), c_("lam", "Lampu kepala", 230, 92, 80, 56, "l", [["lam_p", "ujung 1"], ["lam_n", "ujung 2"]], {icon: ["💡", "⚫"], on: s => s.lit("lam"), glow: 1})],
+    switches: [SW("mesin", "Mesin", "HIDUP", "MATI"), SW("sak", "Saklar lampu")], removables: [["reg", "regulator"]], inner: [["reg_i", "reg_o", "rm:reg"], ["sak_i", "sak_o", "sak"]],
+    src: "spl_a", gnd: "spl_b", srcOn: sw => !!sw.mesin, loads: [{id: "lam", p: "lam_p", n: "lam_n"}],
+    ok: s => s.lit("lam"), status: s => [["Lampu kepala", s.lit("lam") ? "MENYALA" : "MATI", s.lit("lam")]],
+    base: {sw: {mesin: 1, sak: 1}, fn: s => s.lit("lam") && !s.short},
+    checks: [
+      {t: "Tidak ada korslet", neg: 1, hint: "Dua ujung spul tidak boleh tersambung langsung tanpa melewati lampu.", cases: [{sw: {mesin: 1, sak: 1}, fn: s => !s.short}]},
+      {t: "Lampu menyala saat mesin hidup dan saklar ON", hint: "Rangkaian tertutup: spul AC 1 → regulator → saklar → lampu → kembali ke spul AC 2.", cases: [{sw: {mesin: 1, sak: 1}, fn: s => s.lit("lam")}]},
+      {t: "Lampu mati saat mesin mati", base: 1, hint: "Tanpa putaran mesin spul tidak menghasilkan listrik.", cases: [{sw: {mesin: 0, sak: 1}, fn: s => !s.lit("lam")}]},
+      {t: "Lampu mati saat saklar OFF", base: 1, hint: "Saklar lampu harus ada di rangkaian.", cases: [{sw: {mesin: 1, sak: 0}, fn: s => !s.lit("lam")}]},
+      {t: "Regulator ada di jalur (lampu mati bila regulator dilepas)", base: 1, hint: "Regulator harus seri di rangkaian lampu untuk membatasi tegangan.", cases: [{sw: {mesin: 1, sak: 1}, rm: {reg: 1}, fn: s => !s.lit("lam")}]}]
+  }
+};
+const LAB_SYS = Object.fromEntries(Object.entries(LAB).map(([k, v]) => [k, v.title]));
+
+/* ---------- mesin simulasi ---------- */
+function labSolve(n, edges, fixed) {
+  const A = Array.from({length: n}, () => Array(n + 1).fill(0));
+  for (let i = 0; i < n; i++) { if (fixed[i] !== undefined) { A[i][i] = 1; A[i][n] = fixed[i]; } else A[i][i] += 1e-6; }
+  edges.forEach(([i, j, g]) => { if (i === j) return; [[i, j], [j, i]].forEach(([a, b]) => { if (fixed[a] === undefined) { A[a][a] += g; A[a][b] -= g; } }); });
+  for (let c = 0; c < n; c++) { let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r; [A[c], A[p]] = [A[p], A[c]]; const d = A[c][c] || 1e-12; for (let r = 0; r < n; r++) if (r !== c) { const f = A[r][c] / d; for (let k = c; k <= n; k++) A[r][k] -= f * A[c][k]; } }
+  return A.map((row, i) => row[n] / (row[i] || 1e-12));
+}
+function labSim(sysKey, wires, sw, rm) {
+  const L = LAB[sysKey], par = {}, f = a => { par[a] = par[a] || a; while (par[a] !== a) a = par[a]; return a; }, un = (a, b) => { par[f(a)] = f(b); };
+  L.comps.forEach(c => c.terms.forEach(([t]) => f(t)));
+  wires.forEach(([a, b]) => un(a, b));
+  L.inner.forEach(([a, b, c]) => { if (c == null || (c.startsWith("rm:") ? !rm[c.slice(3)] : sw[c])) un(a, b); });
+  const same = (a, b) => f(a) === f(b);
+  if (L.dyn) L.dyn({same, rm, sw}).forEach(([a, b]) => un(a, b));
+  const srcOn = L.srcOn ? L.srcOn(sw) : true, short = srcOn && same(L.src, L.gnd), volts = {};
+  L.loads.forEach(l => { volts[l.id] = 0; });
+  if (srcOn && !short && L.loads.length) {
+    const nodes = [...new Set([L.src, L.gnd, ...L.loads.flatMap(l => [l.p, l.n])].map(f))], idx = Object.fromEntries(nodes.map((n, i) => [n, i]));
+    const V = labSolve(nodes.length, L.loads.filter(l => !rm[l.id]).map(l => [idx[f(l.p)], idx[f(l.n)], 1]), {[idx[f(L.src)]]: 12, [idx[f(L.gnd)]]: 0});
+    L.loads.forEach(l => { volts[l.id] = rm[l.id] ? 0 : Math.abs(V[idx[f(l.p)]] - V[idx[f(l.n)]]); });
+  }
+  return {same, short, srcOn, v: id => volts[id] || 0, lit: id => (volts[id] || 0) > 3, dim: id => (volts[id] || 0) > 3 && (volts[id] || 0) < 9};
+}
+function labPos(sys, id) {
+  for (const c of LAB[sys].comps) { const i = c.terms.findIndex(t => t[0] === id); if (i >= 0) { const n = c.terms.length, x = c.side === "r" ? c.x + c.w : c.x, y = n === 1 ? c.y + c.h / 2 : c.y + 18 + i * (c.h - 36) / (n - 1); return [x, y, c.side]; } }
+  return [0, 0, "r"];
+}
+const labState = () => { const st = S.lab, L = LAB[st.sys], s = labSim(st.sys, st.wires, {...st.sw, phase: L.blink ? (st.phase ? 1 : 0) : st.sw.phase}, st.rm);
+  if (L.blink) { s.p1 = labSim(st.sys, st.wires, {...st.sw, phase: 1}, st.rm); s.p0 = labSim(st.sys, st.wires, {...st.sw, phase: 0}, st.rm); }
+  return s; };
+let labTimer = null;
+const labStop = () => { if (labTimer) { clearInterval(labTimer); labTimer = null; } };
+const labStart = () => { labStop(); if (S.lab && LAB[S.lab.sys].blink) labTimer = setInterval(() => { if (!S.lab || !document.getElementById("labbox")) return labStop(); S.lab.phase = !S.lab.phase; labRedraw(); }, 600); };
+function labBoard(s) {
+  const st = S.lab, L = LAB[st.sys], ok = L.ok(s);
+  const wire = ([a, b]) => { const [x1, y1, s1] = labPos(st.sys, a), [x2, y2, s2] = labPos(st.sys, b), cx = s1 === s2 ? (s1 === "r" ? x1 + 46 : x1 - 46) : 160; return `<path d="M${x1} ${y1} Q${cx} ${(y1 + y2) / 2} ${x2} ${y2}" fill="none" stroke="${s.short ? "#dc2626" : ok ? "#16a34a" : "#475569"}" stroke-width="3" stroke-linecap="round"/>`; };
+  return `<svg viewBox="0 0 320 ${L.h}" width="100%" role="img" aria-label="Papan rangkaian kelistrikan">
+    ${L.comps.map(c => { const on = c.on && c.on(s), removed = st.rm[c.id]; return `<rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="8" fill="${on && c.glow ? "#fef08a" : "#f1f5f9"}" stroke="${on && c.glow ? "#eab308" : "#94a3b8"}" stroke-width="2" ${removed ? 'stroke-dasharray="5 4" opacity=".45"' : ""}/>
+      <text x="${c.x + c.w / 2}" y="${c.y + 13}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#334155">${esc(c.name)}</text>${c.icon ? `<text x="${c.x + c.w / 2}" y="${c.y + c.h - 7}" text-anchor="middle" font-size="16">${on ? c.icon[0] : c.icon[1]}</text>` : ""}`; }).join("")}
+    ${st.wires.map(wire).join("")}
+    ${L.comps.flatMap(c => c.terms).map(([id, lb]) => { const [x, y, sd] = labPos(st.sys, id), sel = st.sel === id; return `<text x="${sd === "r" ? x - 6 : x + 6}" y="${y + 3}" text-anchor="${sd === "r" ? "end" : "start"}" font-size="8.5" fill="#475569">${lb}</text>
+      <circle cx="${x}" cy="${y}" r="7" fill="${sel ? "#f59e0b" : "#fff"}" stroke="${sel ? "#b45309" : "#4f46e5"}" stroke-width="3"/><circle cx="${x}" cy="${y}" r="12" fill="transparent" data-act="labt" data-t="${id}" style="cursor:pointer"/>`; }).join("")}
+  </svg>`;
+}
+const labName = id => { for (const c of LAB[S.lab.sys].comps) { const t = c.terms.find(x => x[0] === id); if (t) return c.name + " " + t[1]; } return id; };
+function labBox() {
+  const st = S.lab, L = LAB[st.sys], s = labState(), res = st.res;
+  return labBoard(s)
+    + `<div class="card" style="margin:8px 0;text-align:center">${L.status(s).map(([n, t, on]) => `<div><b style="font-size:15px">${esc(n)}: <span style="color:${on ? "#16a34a" : "#6b7280"}">${t}</span></b></div>`).join("")}${s.short ? '<div style="color:#dc2626;font-weight:700">⚠ KORSLET! Arus berlebih, sekring bisa putus.</div>' : ""}
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:8px;flex-wrap:wrap">${L.switches.map(([k, n, onL, offL]) => `<button class="${st.sw[k] ? "" : "alt"}" data-act="labsw" data-k="${k}">${n}: ${st.sw[k] ? onL : offL}</button>`).join("")}${L.removables.map(([k, n]) => `<button class="${st.rm[k] ? "danger" : "alt"}" data-act="labrm" data-k="${k}">${st.rm[k] ? "Pasang " : "Lepas "}${n}</button>`).join("")}</div></div>`
+    + `<div class="card"><h3 style="margin:0 0 6px">Kabel terpasang (${st.wires.length})</h3>${st.wires.map(([a, b], i) => `<div class="item"><span class="small">${esc(labName(a))} ↔ ${esc(labName(b))}</span><button class="alt" data-act="labdw" data-i="${i}" style="padding:4px 10px">✕</button></div>`).join("") || '<span class="small">Belum ada kabel. Ketuk dua titik untuk menyambung.</span>'}
+      <div class="row2" style="margin-top:10px"><button class="alt" data-act="labclr">Hapus semua kabel</button><button data-act="labcheck">Periksa & simpan nilai</button></div></div>`
+    + (res ? `<div class="card" style="border-left:5px solid ${res.score >= BATAS ? "#16a34a" : "#dc2626"}"><div class="item" style="border:0;padding:0"><b>Hasil pemeriksaan</b><b style="font-size:24px;color:${res.score >= BATAS ? "#16a34a" : "#dc2626"}">${res.score}</b></div>
+      ${res.rows.map(r => `<div style="margin:6px 0">${r.ok ? "✅" : "❌"} ${esc(r.t)}${r.ok ? "" : `<div class="small" style="margin-left:22px">${esc(r.hint)}</div>`}</div>`).join("")}<p class="small">${res.saved}</p></div>` : "");
+}
+const labRedraw = () => { const b = document.getElementById("labbox"); if (b) b.innerHTML = labBox(); };
+
+/* ---------- cari gangguan ---------- */
+const LAB_TS = [
+  {id: "t1", sys: "Penerangan", title: "Lampu kepala tidak menyala (1)", complaint: "Kunci ON, saklar lampu ON, lampu kepala mati. Klakson dan lampu lain juga mati.", pts: [["a", "Tegangan aki", "12,4 V"], ["b", "Tegangan masuk sekring", "12,4 V"], ["c", "Tegangan keluar sekring", "0 V"], ["d", "Tegangan keluar kunci kontak (kunci ON)", "0 V"], ["e", "Tegangan masuk lampu", "0 V"], ["f", "Hambatan massa lampu ke rangka", "0 Ω (baik)"]], opts: [["x", "Kunci kontak rusak"], ["y", "Sekring putus"], ["z", "Bohlam lampu putus"], ["w", "Massa lampu longgar"]], ans: "y", why: "Tegangan ada sebelum sekring (12,4 V) tetapi nol setelahnya. Berarti sekring putus. Cari penyebab putusnya (korslet/beban berlebih) sebelum memasang sekring baru."},
+  {id: "t2", sys: "Penerangan", title: "Lampu kepala tidak menyala (2)", complaint: "Lampu kepala mati, sekring dicek dan masih baik.", pts: [["a", "Tegangan aki", "12,4 V"], ["b", "Tegangan keluar sekring", "12,3 V"], ["c", "Tegangan masuk kunci kontak", "12,3 V"], ["d", "Tegangan keluar kunci kontak (kunci ON)", "0 V"], ["e", "Tegangan masuk lampu", "0 V"], ["f", "Hambatan massa lampu ke rangka", "0 Ω (baik)"]], opts: [["x", "Sekring putus"], ["y", "Bohlam putus"], ["z", "Kontak kunci kontak tidak menyambung"], ["w", "Aki lemah"]], ans: "z", why: "Tegangan ada di masuk kunci kontak, tetapi tidak keluar saat kunci ON. Kontak di dalam kunci tidak menyambung."},
+  {id: "t3", sys: "Penerangan", title: "Lampu kepala mati, tegangan ada", complaint: "Lampu kepala mati, tetapi lampu sein dan klakson normal.", pts: [["a", "Tegangan masuk lampu (+ ke massa)", "12,2 V"], ["b", "Hambatan massa lampu ke rangka", "0 Ω (baik)"], ["c", "Hambatan filamen bohlam", "OL (tak terhingga)"], ["d", "Tegangan keluar saklar lampu", "12,2 V"]], opts: [["x", "Bohlam lampu putus"], ["y", "Saklar lampu rusak"], ["z", "Sekring putus"], ["w", "Kunci kontak rusak"]], ans: "x", why: "Tegangan sampai ke lampu dan massa baik, tetapi filamen terbuka (OL). Bohlam putus."},
+  {id: "t4", sys: "Penerangan", title: "Lampu redup", complaint: "Lampu kepala menyala redup dan sering berkedip, padahal aki penuh.", pts: [["a", "Tegangan aki", "12,6 V"], ["b", "Tegangan masuk lampu", "12,3 V"], ["c", "Tegangan jatuh antara lampu (−) dan rangka", "4,5 V"], ["d", "Hambatan kabel massa lampu ke rangka", "8 Ω"], ["e", "Hambatan filamen bohlam", "Normal"]], opts: [["x", "Aki lemah"], ["y", "Bohlam salah daya"], ["z", "Sekring longgar"], ["w", "Massa lampu berkarat/longgar"]], ans: "w", why: "Tegangan sampai ke lampu, tetapi ada jatuh tegangan besar di jalur massa (8 Ω, 4,5 V). Bersihkan dan kencangkan massa."},
+  {id: "t5", sys: "Pengisian", title: "Aki tidak terisi", complaint: "Lampu makin redup saat mesin hidup dan aki cepat habis.", pts: [["a", "Tegangan aki (mesin mati)", "12,3 V"], ["b", "Tegangan aki (mesin 4000 rpm)", "12,1 V"], ["c", "Tegangan AC antar kabel spul (4000 rpm)", "0 V"], ["d", "Hambatan spul pengisian", "OL (tak terhingga)"], ["e", "Hambatan massa kiprok ke rangka", "0 Ω (baik)"]], opts: [["x", "Kiprok rusak"], ["y", "Spul pengisian putus"], ["z", "Aki sulfasi"], ["w", "Sekring putus"]], ans: "y", why: "Spul tidak menghasilkan AC dan hambatannya terbuka (OL). Spul pengisian putus."},
+  {id: "t6", sys: "Pengisian", title: "Aki mendidih dan bohlam sering putus", complaint: "Bohlam sering putus dan air aki cepat berkurang.", pts: [["a", "Tegangan aki (mesin mati)", "12,6 V"], ["b", "Tegangan aki (mesin 4000 rpm)", "16,8 V"], ["c", "Tegangan AC antar kabel spul (4000 rpm)", "Normal"], ["d", "Hambatan massa kiprok ke rangka", "0 Ω (baik)"]], opts: [["x", "Kiprok (regulator) rusak, tegangan tidak dibatasi"], ["y", "Spul putus"], ["z", "Sekring putus"], ["w", "Kabel massa aki longgar"]], ans: "x", why: "Spul normal tetapi tegangan aki 16,8 V jauh di atas batas wajar (sekitar 14,5 V). Kiprok gagal membatasi tegangan."},
+  {id: "t7", sys: "Starter", title: "Tombol starter tidak merespons", complaint: "Tombol starter ditekan, tidak ada bunyi klik relay, lampu normal.", pts: [["a", "Tegangan aki", "12,4 V"], ["b", "Tegangan keluar kunci kontak (ON)", "12,3 V"], ["c", "Tegangan antar dua terminal kumparan relay saat tombol ditekan", "0 V"], ["d", "Kontinuitas tombol starter saat ditekan", "OL (putus)"], ["e", "Tegangan di kabel besar masuk relay", "12,4 V"]], opts: [["x", "Motor starter rusak"], ["y", "Aki lemah"], ["z", "Tombol starter tidak menyambung"], ["w", "Relay terbakar"]], ans: "z", why: "Daya ke relay ada, tetapi tombol tidak menyambungkan rangkaian kumparan saat ditekan (OL). Tombol rusak."},
+  {id: "t8", sys: "Starter", title: "Klik tapi motor tidak berputar", complaint: "Relay berbunyi klik saat tombol ditekan, tetapi motor starter hanya berdecit/tidak berputar dan lampu meredup.", pts: [["a", "Tegangan aki (diam)", "11,3 V"], ["b", "Tegangan aki saat tombol starter ditekan", "7,8 V"], ["c", "Tegangan kumparan relay saat ditekan", "Ada (relay bekerja)"], ["d", "Hambatan massa motor starter ke rangka", "0 Ω (baik)"]], opts: [["x", "Aki lemah, tegangan jatuh saat beban"], ["y", "Tombol starter rusak"], ["z", "Kunci kontak rusak"], ["w", "Spul pengisian putus"]], ans: "x", why: "Relay bekerja dan massa baik, tetapi tegangan aki jatuh sampai 7,8 V saat beban. Aki sudah lemah."},
+  {id: "t9", sys: "Pengapian", title: "Tidak ada percikan, lampu normal", complaint: "Mesin tidak mau hidup, busi tidak memercik, semua lampu normal.", pts: [["a", "Tegangan keluar kunci kontak (ON)", "12,3 V"], ["b", "Tegangan masuk saklar engine stop", "12,3 V"], ["c", "Tegangan keluar saklar engine stop (posisi RUN)", "0 V"], ["d", "Tegangan B+ masuk CDI", "0 V"], ["e", "Hambatan massa CDI ke rangka", "0 Ω (baik)"]], opts: [["x", "CDI rusak"], ["y", "Pulser putus"], ["z", "Saklar engine stop tidak menyambung"], ["w", "Koil rusak"]], ans: "z", why: "Tegangan masuk ke saklar engine stop ada, tapi tidak keluar walau di RUN. Saklar itu rusak, sehingga CDI tidak mendapat daya."},
+  {id: "t10", sys: "Pengapian", title: "Percikan hilang, daya CDI ada", complaint: "Busi tidak memercik. Kunci ON, CDI mendapat daya.", pts: [["a", "Tegangan B+ masuk CDI", "12,2 V"], ["b", "Hambatan massa CDI ke rangka", "0 Ω (baik)"], ["c", "Hambatan koil primer dan sekunder", "Normal"], ["d", "Hambatan koil pulser", "OL (tak terhingga)"]], opts: [["x", "Pulser putus"], ["y", "Koil rusak"], ["z", "Kunci kontak rusak"], ["w", "Busi kotor"]], ans: "x", why: "Daya dan koil baik, tetapi koil pulser terbuka (OL), jadi CDI tidak menerima sinyal."},
+  {id: "t11", sys: "Pengapian", title: "Percikan hilang, CDI dan pulser baik", complaint: "Busi tidak memercik padahal CDI dan pulser baik.", pts: [["a", "Tegangan B+ masuk CDI", "12,2 V"], ["b", "Hambatan koil pulser", "Normal"], ["c", "Hambatan primer koil pengapian", "OL (tak terhingga)"], ["d", "Hambatan sekunder koil pengapian", "OL (tak terhingga)"]], opts: [["x", "Koil pengapian putus"], ["y", "Pulser putus"], ["z", "Aki lemah"], ["w", "Kiprok rusak"]], ans: "x", why: "CDI dan pulser normal, tetapi kumparan primer dan sekunder koil terbuka. Koil rusak."},
+  {id: "t12", sys: "Pengapian", title: "Percikan lemah di busi", complaint: "Mesin sulit hidup, percikan lemah. Kelistrikan lain normal.", pts: [["a", "Tegangan B+ masuk CDI", "12,3 V"], ["b", "Hambatan pulser dan koil", "Normal"], ["c", "Periksa busi dilepas", "Elektroda berkarbon tebal dan basah"], ["d", "Celah elektroda busi", "Hampir tertutup"]], opts: [["x", "CDI rusak"], ["y", "Busi kotor/berkarbon"], ["z", "Spul pengisian putus"], ["w", "Sekring putus"]], ans: "y", why: "Seluruh komponen listrik normal, tetapi busi berkarbon dan basah sehingga percikan lemah. Bersihkan atau ganti busi."},
+  {id: "t13", sys: "Rangkaian DC", title: "Dua lampu seri mati bersamaan", complaint: "Dua lampu dirangkai seri dengan aki 12 V. Keduanya mati.", pts: [["a", "Tegangan aki", "12,4 V"], ["b", "Tegangan melintang lampu 1", "0 V"], ["c", "Tegangan melintang lampu 2", "12,4 V"]], opts: [["x", "Lampu 1 putus"], ["y", "Lampu 2 putus"], ["z", "Aki habis"], ["w", "Saklar rusak"]], ans: "y", why: "Pada rangkaian seri yang terbuka, seluruh tegangan muncul di komponen yang putus. Tegangan 12,4 V melintang lampu 2, jadi lampu 2 putus."},
+  {id: "t14", sys: "Rangkaian DC", title: "Satu lampu paralel mati", complaint: "Dua lampu dirangkai paralel. Lampu 1 mati, lampu 2 tetap menyala.", pts: [["a", "Tegangan aki", "12,4 V"], ["b", "Tegangan melintang lampu 1", "12,3 V"], ["c", "Hambatan filamen lampu 1", "OL (tak terhingga)"]], opts: [["x", "Saklar rusak"], ["y", "Aki lemah"], ["z", "Kabel dari aki putus"], ["w", "Lampu 1 putus"]], ans: "w", why: "Lampu 2 menyala, jadi sumber dan jalur bersama baik. Tegangan ada di lampu 1 tetapi filamennya OL. Lampu 1 putus."},
+  {id: "t15", sys: "Sein dan flasher", title: "Sein menyala terus", complaint: "Saklar sein kiri ditekan, lampu sein menyala terus dan tidak berkedip.", pts: [["a", "Tegangan masuk flasher (kaki B)", "12,3 V"], ["b", "Hambatan kaki E ke massa", "0 Ω (baik)"], ["c", "Tegangan kaki L saat sein aktif", "12,2 V tetap (tidak berdenyut)"], ["d", "Hambatan bohlam sein", "Normal"]], opts: [["x", "Bohlam sein putus"], ["y", "Flasher rusak (kontak menempel)"], ["z", "Massa flasher putus"], ["w", "Kunci kontak rusak"]], ans: "y", why: "Semua masukan normal, tetapi tegangan di kaki L tetap konstan dan tidak berdenyut. Flasher tidak lagi memutus-menyambung, jadi flasher rusak."},
+  {id: "t16", sys: "Sein dan flasher", title: "Sein kiri berkedip cepat", complaint: "Sein kanan berkedip normal, tetapi sein kiri berkedip sangat cepat.", pts: [["a", "Tegangan masuk flasher (kaki B)", "12,3 V"], ["b", "Sisi kanan: berkedip", "Normal"], ["c", "Hambatan bohlam sein kiri depan", "Normal"], ["d", "Hambatan bohlam sein kiri belakang", "OL (tak terhingga)"]], opts: [["x", "Flasher rusak"], ["y", "Saklar sein kiri rusak"], ["z", "Bohlam sein kiri belakang putus"], ["w", "Aki lemah"]], ans: "z", why: "Sisi kanan normal sehingga flasher baik. Bohlam kiri belakang putus mengurangi beban, dan flasher berkedip lebih cepat."},
+  {id: "t17", sys: "Sein dan flasher", title: "Sein mati total", complaint: "Sein kiri dan kanan tidak menyala sama sekali, lampu lain normal.", pts: [["a", "Tegangan masuk flasher (kaki B)", "12,3 V"], ["b", "Tegangan kaki L saat sein aktif", "0 V"], ["c", "Hambatan kaki E ke massa", "OL (putus)"], ["d", "Hambatan bohlam sein", "Normal"]], opts: [["x", "Bohlam sein putus semua"], ["y", "Sekring putus"], ["z", "Saklar sein rusak"], ["w", "Massa flasher (kaki E) putus"]], ans: "w", why: "Daya masuk ada dan bohlam normal, tetapi kaki E flasher elektronik tidak bermassa, jadi flasher tidak bekerja."},
+  {id: "t18", sys: "Relay", title: "Klakson tidak bunyi, relay tidak klik", complaint: "Tombol klakson ditekan, klakson diam dan tidak terdengar klik relay.", pts: [["a", "Tegangan aki", "12,4 V"], ["b", "Tegangan kaki 30", "12,3 V"], ["c", "Hambatan kaki 85 ke massa", "0 Ω (baik)"], ["d", "Tegangan kaki 86 saat tombol ditekan", "0 V"], ["e", "Kontinuitas tombol klakson saat ditekan", "OL (putus)"]], opts: [["x", "Relay rusak"], ["y", "Klakson rusak"], ["z", "Sekring putus"], ["w", "Tombol klakson tidak menyambung"]], ans: "w", why: "Sekring dan massa baik (kaki 30 bertegangan, kaki 85 bermassa), tetapi kaki 86 tidak mendapat tegangan saat tombol ditekan karena tombol terbuka."},
+  {id: "t19", sys: "Relay", title: "Relay klik, klakson diam", complaint: "Tombol klakson ditekan, relay berbunyi klik, tetapi klakson diam.", pts: [["a", "Tegangan kaki 30", "12,3 V"], ["b", "Tegangan kaki 86 saat ditekan", "12,2 V"], ["c", "Hambatan kaki 85 ke massa", "0 Ω (baik)"], ["d", "Tegangan kaki 87 saat ditekan", "0 V"], ["e", "Hambatan massa klakson", "0 Ω (baik)"]], opts: [["x", "Tombol klakson rusak"], ["y", "Kontak relay (30 ke 87) tidak menyambung"], ["z", "Klakson rusak"], ["w", "Massa relay (kaki 85) putus"]], ans: "y", why: "Kumparan bekerja (klik, kaki 86 bertegangan, kaki 85 bermassa) dan kaki 30 bertegangan, tetapi kaki 87 tetap 0 V. Kontak relay 30 ke 87 aus atau terbakar."}
+];
+const tsStep = n => n <= 3 ? 30 : n === 4 ? 20 : n === 5 ? 10 : 0;
+
+/* ---------- kuis komponen ---------- */
+const LAB_BANK = [
+  {k: "aki", n: "Aki (baterai)", f: "Menyimpan energi listrik dan menyuplai arus DC untuk starter dan kelistrikan saat mesin mati", s: 1},
+  {k: "sekring", n: "Sekring (fuse)", f: "Melindungi rangkaian dengan memutus arus bila arus berlebih", s: 1},
+  {k: "saklar", n: "Saklar", f: "Menyambung dan memutus aliran arus", s: 1},
+  {k: "lampu", n: "Lampu", f: "Mengubah energi listrik menjadi cahaya", s: 1},
+  {k: "motor", n: "Motor listrik (mis. motor starter)", f: "Mengubah energi listrik menjadi putaran, misalnya memutar poros engkol saat distarter", s: 1},
+  {k: "koil", n: "Koil / transformator", f: "Menaikkan tegangan rendah menjadi tegangan tinggi untuk busi", s: 1},
+  {k: "dioda", n: "Dioda", f: "Hanya mengalirkan arus satu arah", s: 1},
+  {k: "relay", n: "Relay", f: "Saklar elektromagnetik: arus kecil mengendalikan arus besar", s: 1},
+  {k: "massa", n: "Massa (ground)", f: "Jalur balik arus ke kutub negatif aki lewat rangka", s: 1},
+  {k: "resistor", n: "Resistor", f: "Menghambat arus dan membagi tegangan", s: 1},
+  {k: "kiprok", n: "Kiprok (regulator/rectifier)", f: "Menyearahkan arus AC dari spul menjadi DC dan membatasi tegangan pengisian"},
+  {k: "spul", n: "Spul pengisian", f: "Menghasilkan arus bolak-balik (AC) saat magnet berputar"},
+  {k: "cdi", n: "CDI", f: "Mengatur waktu pengapian dengan memutus arus koil berdasarkan sinyal pulser"},
+  {k: "busi", n: "Busi", f: "Menghasilkan percikan api untuk membakar campuran udara dan bahan bakar"},
+  {k: "pulser", n: "Pulser", f: "Mengirim sinyal posisi poros engkol ke CDI"},
+  {k: "kunci", n: "Kunci kontak", f: "Saklar utama yang menghubungkan arus aki ke sistem kelistrikan"},
+  {k: "r8586", n: "Kaki 85 dan 86 relay", f: "Terminal kumparan (koil) yang menggerakkan relay saat dialiri arus"},
+  {k: "r30", n: "Kaki 30 relay", f: "Terminal masuk arus beban dari aki (kontak bersama)"},
+  {k: "r87", n: "Kaki 87 relay", f: "Terminal keluar arus ke beban, tersambung ke kaki 30 saat relay bekerja"},
+  {k: "flasher", n: "Flasher", f: "Memutus dan menyambung arus ke lampu sein secara berkala sehingga lampu berkedip"}
+];
+function symSvg(k) {
+  const l = (a, b, c, d, x = "") => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" ${x}/>`;
+  const body = {
+    aki: l(0, 28, 34, 28) + l(34, 8, 34, 48) + l(44, 17, 44, 39, 'stroke-width="5"') + l(54, 8, 54, 48) + l(64, 17, 64, 39, 'stroke-width="5"') + l(64, 28, 100, 28),
+    sekring: l(0, 28, 30, 28) + '<rect x="30" y="18" width="40" height="20"/>' + l(30, 28, 70, 28) + l(70, 28, 100, 28),
+    saklar: l(0, 28, 30, 28) + '<circle cx="30" cy="28" r="2.5"/><circle cx="70" cy="28" r="2.5"/>' + l(30, 28, 64, 10) + l(70, 28, 100, 28),
+    lampu: l(0, 28, 34, 28) + '<circle cx="50" cy="28" r="16"/>' + l(38.7, 16.7, 61.3, 39.3) + l(61.3, 16.7, 38.7, 39.3) + l(66, 28, 100, 28),
+    motor: l(0, 28, 34, 28) + '<circle cx="50" cy="28" r="16"/><text x="50" y="35" text-anchor="middle" font-size="20" font-weight="700" fill="#334155" stroke="none">M</text>' + l(66, 28, 100, 28),
+    koil: '<path d="M0 22 H22 a7 7 0 0 1 14 0 a7 7 0 0 1 14 0 a7 7 0 0 1 14 0 H100" fill="none"/>' + l(22, 28, 64, 28) + l(22, 31, 64, 31) + '<path d="M0 46 H22 a7 7 0 0 1 14 0 a7 7 0 0 1 14 0 a7 7 0 0 1 14 0 H100" fill="none"/>',
+    dioda: l(0, 28, 40, 28) + '<polygon points="40,14 40,42 66,28"/>' + l(66, 14, 66, 42) + l(66, 28, 100, 28),
+    relay: l(0, 15, 30, 15) + '<rect x="30" y="8" width="40" height="14"/>' + l(70, 15, 100, 15) + l(0, 46, 38, 46) + '<circle cx="38" cy="46" r="2.5"/><circle cx="62" cy="46" r="2.5"/>' + l(38, 46, 60, 33) + l(62, 46, 100, 46) + l(50, 22, 50, 38, 'stroke-dasharray="3 3"'),
+    massa: l(50, 6, 50, 24) + l(30, 24, 70, 24) + l(38, 32, 62, 32) + l(45, 40, 55, 40),
+    resistor: '<path d="M0 28 H22 l6 -12 l10 24 l10 -24 l10 24 l10 -24 l6 12 H100" fill="none"/>'
+  }[k] || "";
+  return `<svg viewBox="0 0 100 56" width="150" height="84" fill="none" stroke="#334155" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+}
+function kqMake() {
+  const qs = shuffle(LAB_BANK).slice(0, 10).map(it => {
+    const types = it.s ? [0, 1, 2] : [1, 2], type = types[Math.floor(Math.random() * types.length)], others = shuffle(LAB_BANK.filter(x => x !== it)).slice(0, 3);
+    const opts = shuffle([it, ...others]);
+    return {type, sym: it.k, text: type === 0 ? "Apa nama simbol komponen ini?" : type === 1 ? "Apa fungsi: " + it.n + "?" : "Komponen apa yang fungsinya: " + it.f + "?", opts: opts.map(o => type === 1 ? o.f : o.n), a: opts.indexOf(it)};
+  });
+  return {qs, ans: [], done: false};
+}
+function kqView() {
+  const q = S.kq;
+  return `<button class="alt" data-act="labback" style="margin-bottom:10px">← Lab</button><h2>Kuis Kenali Komponen</h2><p class="small">10 soal acak. Pilih satu jawaban tiap soal, lalu tekan Periksa. Boleh mengulang dengan soal baru.</p>`
+    + q.qs.map((x, i) => `<div class="card"><b>${i + 1}. ${esc(x.text)}</b>${x.type === 0 ? `<div style="text-align:center;margin:6px 0">${symSvg(x.sym)}</div>` : ""}
+      ${x.opts.map((o, j) => { const picked = q.ans[i] === j, ok = j === x.a; return `<button class="${q.done ? (ok ? "" : picked ? "danger" : "alt") : picked ? "" : "alt"}" data-act="kqpick" data-q="${i}" data-o="${j}" style="display:block;width:100%;text-align:left;margin-top:6px">${esc(o)}${q.done && ok ? " ✅" : q.done && picked ? " ❌" : ""}</button>`; }).join("")}</div>`).join("")
+    + (q.done ? `<div class="card" style="border-left:5px solid ${q.score >= BATAS ? "#16a34a" : "#dc2626"}"><b style="font-size:22px">Nilai: ${q.score}</b><p class="small">${q.saved}</p><button data-act="kqnew">Ulangi dengan soal baru</button></div>` : `<button data-act="kqcheck" style="width:100%">Periksa jawaban</button>`);
+}
+function tsView() {
+  const t = LAB_TS.find(x => x.id === S.ts.id), st = S.ts;
+  return `<button class="alt" data-act="labback" style="margin-bottom:10px">← Lab</button><h2>${esc(t.title)}</h2><div class="card"><div class="small">${esc(t.sys)}</div><p><b>Keluhan:</b> ${esc(t.complaint)}</p></div>
+    <div class="card"><h3 style="margin:0 0 6px">Titik pengukuran</h3><p class="small">Tiap pengukuran dihitung sebagai satu langkah. Makin sedikit langkah, makin tinggi nilainya.</p>
+      ${t.pts.map(([id, label, val]) => `<div class="item"><span class="small">${esc(label)}</span>${st.seen.includes(id) ? `<b>${esc(val)}</b>` : `<button class="alt" data-act="tspt" data-p="${id}" style="padding:4px 10px">Ukur</button>`}</div>`).join("")}<div class="small" style="margin-top:6px">Langkah terpakai: ${st.seen.length}</div></div>
+    <div class="card"><h3 style="margin:0 0 6px">Kesimpulanmu</h3>${t.opts.map(([id, text]) => `<button class="${st.done ? (id === t.ans ? "" : "alt") : "alt"}" data-act="tsans" data-o="${id}" ${st.done ? "disabled" : ""} style="display:block;width:100%;text-align:left;margin-top:6px">${esc(text)}${st.done && id === t.ans ? " ✅" : ""}</button>`).join("")}
+      ${st.msg ? `<p style="color:#dc2626;font-weight:700">${st.msg}</p>` : ""}${st.done ? `<div style="border-left:5px solid #16a34a;padding-left:10px;margin-top:10px"><b>Nilai: ${st.score}</b><p class="small">${esc(t.why)}</p><p class="small">${st.saved}</p></div>` : ""}</div>`;
+}
+
+/* ---------- halaman & aksi ---------- */
+async function pLab() {
+  const ds = await loadAll("labResults");
+  if (S.lab) return `<button class="alt" data-act="labback" style="margin-bottom:10px">← Lab</button><h2>${esc(LAB[S.lab.sys].title)}</h2><p class="small">${esc(LAB[S.lab.sys].intro)}</p><div id="labbox">${labBox()}</div>`;
+  if (S.ts) return tsView();
+  if (S.kq) return kqView();
+  const best = sys => ds.labResults.find(x => x.sys === sys), badge = r => r ? `<b style="color:${r.score >= BATAS ? "#16a34a" : "#dc2626"}">${r.score}</b>` : '<span class="small">belum dicoba</span>';
+  return backBtn() + `<h2>Lab Kelistrikan</h2><p class="small">Latihan kelistrikan sepeda motor. Nilai terbaikmu tersimpan dan ikut dihitung ke keterampilan kelistrikan serta XP praktek. Boleh mengulang sebanyak yang kamu mau.</p>
+    <h3>1. Merangkai kabel</h3>${Object.entries(LAB).map(([k, L]) => { const r = best(k); return `<div class="card"><div class="item" style="border:0;padding:0"><b>${esc(L.title)}</b>${badge(r)}</div><p class="small">${esc(L.intro)}</p><button data-act="labopen" data-s="${k}">${r ? "Coba lagi (" + r.attempts + "x)" : "Mulai"}</button></div>`; }).join("")}
+    <h3>2. Cari gangguan</h3><p class="small">Ukur titik-titik yang perlu, lalu tentukan kerusakannya.</p>${LAB_TS.map(t => { const r = best("ts_" + t.id); return `<div class="card"><div class="item" style="border:0;padding:0"><div><b>${esc(t.title)}</b><div class="small">${esc(t.sys)}</div></div>${badge(r)}</div><button data-act="tsopen" data-id="${t.id}" style="margin-top:6px">${r ? "Ulangi" : "Mulai"}</button></div>`; }).join("")}
+    <h3>3. Kuis komponen</h3><div class="card"><div class="item" style="border:0;padding:0"><b>Kenali Komponen</b>${badge(best("kq_1"))}</div><p class="small">Kenali simbol, nama, dan fungsi komponen kelistrikan.</p><button data-act="kqopen">${best("kq_1") ? "Coba lagi (" + best("kq_1").attempts + "x)" : "Mulai"}</button></div>`;
+}
+async function labSave(sys, final) {
+  const old = (await load("labResults")).find(x => x.sys === sys), best = Math.max(old ? old.score : 0, final);
+  await setDoc(doc(db, "labResults", me.uid + "_" + sys), {uid: me.uid, sys, score: best, attempts: (old ? old.attempts : 0) + 1, at: serverTimestamp()});
+  inval("labResults"); return final >= best ? "Nilai terbaikmu tersimpan: " + best + "." : "Nilai terbaikmu tetap " + best + ". Coba lagi untuk memperbaikinya.";
+}
+A.labopen = el => { S.lab = {sys: el.dataset.s, wires: [], sel: null, sw: {}, rm: {}, res: null, phase: false}; render().then(labStart); };
+A.labback = () => { labStop(); S.lab = null; S.ts = null; S.kq = null; render(); };
+A.labt = el => { const st = S.lab, t = el.dataset.t; st.res = null; if (!st.sel) st.sel = t; else if (st.sel === t) st.sel = null; else { if (!st.wires.some(([a, b]) => (a === st.sel && b === t) || (a === t && b === st.sel))) st.wires.push([st.sel, t]); st.sel = null; } labRedraw(); };
+A.labsw = el => { S.lab.sw[el.dataset.k] = !S.lab.sw[el.dataset.k]; S.lab.res = null; labRedraw(); };
+A.labrm = el => { S.lab.rm[el.dataset.k] = !S.lab.rm[el.dataset.k]; S.lab.res = null; labRedraw(); };
+A.labdw = el => { S.lab.wires.splice(+el.dataset.i, 1); S.lab.res = null; labRedraw(); };
+A.labclr = () => { S.lab.wires = []; S.lab.sel = null; S.lab.res = null; labRedraw(); };
+A.labcheck = async () => {
+  const st = S.lab, L = LAB[st.sys]; if (!st.wires.length) return alert("Pasang kabel dulu.");
+  const base = L.base ? L.base.fn(labSim(st.sys, st.wires, L.base.sw, {})) : true, per = Math.round(100 / L.checks.length);
+  const rows = L.checks.map(c => {
+    if (c.neg && st.wires.length < L.minWires) return {t: c.t, ok: false, hint: "Rangkaian belum lengkap, jadi pemeriksaan ini belum bisa dinilai."};
+    if (c.base && !base) return {t: c.t, ok: false, hint: "Selesaikan rangkaian utama dulu. " + c.hint};
+    return {t: c.t, hint: c.hint, ok: c.cases.every(k => k.fn(labSim(st.sys, st.wires, k.sw || {}, k.rm || {})))};
+  });
+  const final = rows.every(r => r.ok) ? 100 : rows.filter(r => r.ok).length * per;
+  const saved = await labSave(st.sys, final); st.res = {score: final, rows, saved}; labRedraw();
+};
+A.tsopen = el => { S.ts = {id: el.dataset.id, seen: [], wrong: 0, done: false, msg: ""}; render(); };
+A.tspt = el => { if (!S.ts.seen.includes(el.dataset.p)) S.ts.seen.push(el.dataset.p); S.ts.msg = ""; render(); };
+A.tsans = async el => {
+  const st = S.ts, t = LAB_TS.find(x => x.id === st.id);
+  if (!st.seen.length) return alert("Lakukan pengukuran dulu sebelum menyimpulkan.");
+  if (el.dataset.o !== t.ans) { st.wrong++; st.msg = "Belum tepat. Baca lagi hasil ukurmu (percobaan salah: " + st.wrong + ")."; return render(); }
+  st.score = Math.max(0, 70 - 20 * st.wrong) + tsStep(st.seen.length); st.done = true; st.msg = "";
+  st.saved = await labSave("ts_" + st.id, st.score); render();
+};
+A.kqopen = () => { S.kq = kqMake(); render(); };
+A.kqnew = () => { S.kq = kqMake(); render(); window.scrollTo(0, 0); };
+A.kqpick = el => { if (S.kq.done) return; S.kq.ans[+el.dataset.q] = +el.dataset.o; const y = window.scrollY; render().then(() => window.scrollTo(0, y)); };
+A.kqcheck = async () => {
+  const q = S.kq; if (q.qs.some((_, i) => q.ans[i] === undefined)) return alert("Jawab semua soal dulu.");
+  q.score = q.qs.filter((x, i) => q.ans[i] === x.a).length * 10; q.done = true; q.saved = await labSave("kq_1", q.score); render(); window.scrollTo(0, 0);
+};
 
 /* =================== GURU =================== */
 const TABS = [["home", "🏠 Beranda"], ["rekap", "📊 Rekap"], ["indikator", "📈 Indikator"], ["nilai", "🧮 Nilai"], ["absensi", "📍 Absensi"], ["soal", "📝 Soal"], ["praktek", "🎬 Praktek"], ["tugas", "📚 Tugas"], ["logbook", "📒 Logbook"], ["kompetensi", "✅ Kompetensi"], ["ujikom", "🎓 Ujikom"], ["paket", "🧪 Paket Simulasi"], ["simprak", "🛠 Sim. Praktek (awal)"], ["jadwal", "🗓 Jadwal"], ["info", "📢 Info & Backup"]];
@@ -924,7 +1290,7 @@ async function tHome() {
 
 /* ---- Rekap & detail ---- */
 async function tRekap() {
-  const ds = await loadAll("users", "questions", "submissions", "practice", "competency", "units", "taskSubs", "simResults", "simPrak", "packs", "pracScores");
+  const ds = await loadAll("users", "questions", "submissions", "practice", "competency", "units", "taskSubs", "simResults", "simPrak", "packs", "pracScores", "labResults");
   await teacherKeys();
   const att = await attMonth(today().slice(0, 7)), studs = studentsOf(ds), tot = totalXpOf(ds);
   const rows = studs.map(s => {
@@ -941,7 +1307,7 @@ async function tRekap() {
 A.csvrekap = () => downloadCsv(S.csvRekap, "rekap-tsm27.csv");
 A.detail = el => { S.tab = "rekap"; S.profUid = el.dataset.u; render(); };
 async function tDetail() {
-  const ds = await loadAll("users", "questions", "submissions", "practice", "competency", "units", "taskSubs", "assignments", "simResults", "notes", "logbook", "ujikom", "simPrak", "packs", "pracScores", "grades");
+  const ds = await loadAll("users", "questions", "submissions", "practice", "competency", "units", "taskSubs", "assignments", "simResults", "notes", "logbook", "ujikom", "simPrak", "packs", "pracScores", "grades", "labResults");
   await teacherKeys();
   const prof = ds.users.find(u => u.id === S.profUid), att = await attOf(S.profUid); await getSet("ujikom");
   if (!prof) { S.profUid = null; return tRekap(); }
@@ -1153,7 +1519,7 @@ A.annadd = async () => { if (!val("atext")) return; await addDoc(collection(db, 
 A.anndel = async el => { await deleteDoc(doc(db, "announcements", el.dataset.id)); pending("announcements"); render(); };
 A.backup = async () => {
   const msg = $i("bkmsg"); msg.textContent = "Mengumpulkan data… (membaca semua koleksi)";
-  const names = ["users", "questions", "keys", "submissions", "practice", "units", "competency", "announcements", "settings", "attendance", "leaves", "logbook", "assignments", "taskSubs", "schedule", "notes", "simResults", "ujikom", "simPrak", "packs", "attempts", "pracScores", "grades", "remedReq"], out = {exportedAt: new Date().toISOString()};
+  const names = ["users", "questions", "keys", "submissions", "practice", "units", "competency", "announcements", "settings", "attendance", "leaves", "logbook", "assignments", "taskSubs", "schedule", "notes", "simResults", "ujikom", "simPrak", "packs", "attempts", "pracScores", "grades", "remedReq", "labResults", "nilaiPub"], out = {exportedAt: new Date().toISOString()};
   for (const n of names) out[n] = await list(collection(db, n));
   downloadFile(JSON.stringify(out, null, 1), "backup-tsm27-" + today() + ".json", "application/json");
   msg.textContent = "Selesai: " + names.map(n => n + " " + out[n].length).join(", ");
@@ -1424,7 +1790,7 @@ A.indsave = async () => {
 };
 /* =================== NILAI RAPOR (khusus guru): harian, job, ujian, sikap, remedial, nilai akhir =================== */
 const MAPEL = {mesin: "Pemeliharaan Mesin Sepeda Motor", listrik: "Pemeliharaan Kelistrikan Sepeda Motor", umum: "Umum"};
-const NDEF = {pub: {}, cols: [], w: {harian: 40, pts: 20, pas: 20, pat: 20}, wP: 40, wK: 40, wS: 10, wH: 10, batas: 78, capRemed: true, incTugas: true, incPrak: true};
+const NDEF = {pub: {}, cols: [], w: {harian: 40, pts: 20, pas: 20, pat: 20}, wP: 40, wK: 40, wS: 10, wH: 10, batas: 78, capRemed: true, incTugas: true, incPrak: true, incLab: true};
 const nCfg = async () => { const c = await getSet("nilai") || {}; return {...NDEF, ...c, w: {...NDEF.w, ...(c.w || {})}, cols: c.cols || []}; };
 const nNum = id => { const raw = $i(id) ? $i(id).value.trim() : ""; if (raw === "") return null; const n = +raw.replace(",", "."); return isNaN(n) ? NaN : n; };
 const nOk = n => n === null || (!isNaN(n) && n >= 0 && n <= 100);
@@ -1448,6 +1814,7 @@ function progOf(uid, ds, cfg, hadir, g, gate) {
   const mp = m => { const v = jobCols.filter(c => (c.mapel || "umum") === m).map(ef);
     if (m === "mesin") (ds.simPrak || []).filter(r => r.id === uid && (!gate || r.published === true)).forEach(r => v.push(spAvg(r)));
     (ds.pracScores || []).filter(r => r.uid === uid && (!gate || r.published === true)).forEach(r => { const pk = ds.packs.find(x => x.id === r.packId); if (pk && (pk.mapel || "umum") === m) v.push(spAvg(r, jobsOf(pk))); });
+    if (m === "listrik" && cfg.incLab) { const lb = labAvg(uid, ds); if (lb != null) v.push(lb); }
     return r1(nMean(v)); };
   const series = cfg.cols.map(c => ({n: c.name, m: c.mapel || "umum", t: c.type, v: ef(c)})).filter(x => x.v != null);
   return {nilai: r1(nilai), aktif: r1(aktif), sikap: g.sikap ?? null, mesin: mp("mesin"), listrik: mp("listrik"), series, batas: cfg.batas};
@@ -1477,7 +1844,8 @@ function nilaiOf(uid, g, ds, cfg, hadir) {
   const NH = nMean([...har, ...tugas]);
   const jobs = cfg.cols.filter(c => c.type === "job").map(c => nEff(sc[c.id] ?? null, rm[c.id] ?? null, cfg));
   const prk = cfg.incPrak ? [spAvg(ds.simPrak.find(r => r.id === uid)), ...ds.pracScores.filter(r => r.uid === uid).map(r => { const p = ds.packs.find(x => x.id === r.packId); return p ? spAvg(r, jobsOf(p)) : null; })] : [];
-  const K = nMean([...jobs, ...prk]);
+  const labs = cfg.incLab ? labAvg(uid, ds) : null;
+  const K = nMean([...jobs, ...prk, labs]);
   const PTS = nEff(g.pts ?? null, g.ptsRem ?? null, cfg), PAS = nEff(g.pas ?? null, g.pasRem ?? null, cfg), PAT = nEff(g.pat ?? null, g.patRem ?? null, cfg);
   const P = nWmean([[NH, cfg.w.harian], [PTS, cfg.w.pts], [PAS, cfg.w.pas], [PAT, cfg.w.pat]]);
   const partialP = [NH, PTS, PAS].some(x => x == null), sikap = g.sikap ?? null;
@@ -1485,12 +1853,12 @@ function nilaiOf(uid, g, ds, cfg, hadir) {
   return {NH: r1(NH), K: r1(K), PTS: r1(PTS), PAS: r1(PAS), PAT: r1(PAT), P: r1(P), partial: partialP || P == null || K == null || sikap == null, sikap, hadir: hadir ?? null, rapor: r1(rapor)};
 }
 async function tNilai() {
-  const ds = await loadAll("users", "taskSubs", "simPrak", "packs", "pracScores", "grades", "remedReq");
+  const ds = await loadAll("users", "taskSubs", "simPrak", "packs", "pracScores", "grades", "remedReq", "labResults");
   const cfg = await nCfg(), studs = studentsOf(ds), gm = Object.fromEntries(ds.grades.map(g => [g.id, g]));
   const v = S.nv || "input", nvb = (k, l) => `<button data-act="nv" data-v="${k}" class="${v === k ? "" : "alt"}" style="padding:8px 10px">${l}</button>`;
   const nReq = ds.remedReq.filter(r => r.status === "menunggu").length;
   const head = `<div class="card"><h2>Nilai rapor</h2><p class="small">Hanya terlihat olehmu. Format rapor sekolah tetap kamu isi sendiri, tab ini menghitung angka P, K, Sikap dan nilai akhirnya.</p>
-    <div style="display:flex;gap:6px;flex-wrap:wrap">${nvb("input", "Harian & Job")}${nvb("uji", "Ujian & Sikap")}${nvb("req", "Remedial" + (nReq ? " (" + nReq + ")" : ""))}${nvb("akhir", "Nilai akhir")}</div></div>`;
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${nvb("input", "Harian & Job")}${nvb("uji", "Ujian & Sikap")}${nvb("lab", "Lab")}${nvb("req", "Remedial" + (nReq ? " (" + nReq + ")" : ""))}${nvb("akhir", "Nilai akhir")}</div></div>`;
   const inp = (id, val) => `<input id="${id}" type="number" inputmode="decimal" min="0" max="100" value="${val ?? ""}" style="width:72px;margin:0;padding:6px">`;
   const low = x => x != null && x < cfg.batas ? "color:#dc2626;font-weight:700" : "";
   if (v === "input") {
@@ -1509,6 +1877,14 @@ async function tNilai() {
   if (v === "uji") return head + pubBar + `<div class="card"><h2>Ujian & sikap</h2><p class="small">PTS (tengah semester), PAS (akhir semester), dan PAT (akhir tahun) 0-100. Isi sesuai ujian yang sudah dilaksanakan. Sikap dipilih huruf A, B, C, atau D. Untuk perhitungan nilai, A dihitung 95, B 85, C 75, D 60. Kosongkan kalau belum ada.</p>
     <div style="overflow-x:auto"><table><tr><th>Nama</th><th>PTS</th><th>Remed PTS</th><th>PAS</th><th>Remed PAS</th><th>PAT</th><th>Remed PAT</th><th>Sikap</th></tr>${studs.map(s => { const g = gm[s.id] || {}; return `<tr><td>${esc(s.name)}</td><td>${inp("pts_" + s.id, g.pts)}</td><td>${inp("ptsr_" + s.id, g.ptsRem)}</td><td>${inp("pas_" + s.id, g.pas)}</td><td>${inp("pasr_" + s.id, g.pasRem)}</td><td>${inp("pat_" + s.id, g.pat)}</td><td>${inp("patr_" + s.id, g.patRem)}</td><td><select id="sik_${s.id}" style="width:84px;margin:0;padding:6px"><option value="">-</option>${["A", "B", "C", "D"].map(h => `<option value="${h}" ${g.sikap != null && predSikap(g.sikap) === h ? "selected" : ""}>${h}${g.sikap != null && predSikap(g.sikap) === h && SIKAP_NUM[h] !== g.sikap ? " (" + g.sikap + ")" : ""}</option>`).join("")}</select></td></tr>`; }).join("")}</table></div>
     <button style="margin-top:8px" data-act="nusave">Simpan semua</button></div>`;
+  if (v === "lab") {
+    const mine = u => ds.labResults.filter(r => r.uid === u), ts = u => mine(u).filter(r => /^ts_/.test(r.sys)), nTs = LAB_TS.length;
+    return head + `<div class="card"><h2>Hasil Lab Kelistrikan</h2><p class="small">Nilai terbaik tiap murid. Rata-rata dari tiga kelompok (merangkai kabel, cari gangguan, kuis) otomatis masuk keterampilan kelistrikan (K) dan grafik. Nilai dihitung di HP murid, jadi cocokkan dengan pengamatanmu. Reset menghapus nilai supaya murid bisa mengulang.</p>
+    <div style="overflow-x:auto"><table><tr><th>Nama</th>${Object.entries(LAB_SYS).map(([k, n]) => `<th>${esc(n)}</th>`).join("")}<th>Cari gangguan</th><th>Kuis</th><th>Rata-rata lab</th></tr>${studs.map(s => {
+      const cell = k => { const r = mine(s.id).find(x => x.sys === k); return r ? `<td style="${low(r.score)}"><b>${r.score}</b> <span class="small">(${r.attempts}x)</span><br><button class="alt" data-act="labreset" data-id="${r.id}" style="padding:2px 8px">Reset</button></td>` : "<td>-</td>"; };
+      const t = ts(s.id), avg = labAvg(s.id, ds);
+      return `<tr><td>${esc(s.name)}</td>${Object.keys(LAB_SYS).map(cell).join("")}<td>${t.length ? `<b>${Math.round(t.reduce((a, r) => a + +r.score, 0) / t.length)}</b> <span class="small">(${t.length}/${nTs} kasus)</span><br><button class="alt" data-act="labresetts" data-u="${s.id}" style="padding:2px 8px">Reset</button>` : "-"}</td>${cell("kq_1")}<td style="${low(avg)}"><b>${avg == null ? "-" : Math.round(avg)}</b></td></tr>`; }).join("")}</table></div></div>`;
+  }
   if (v === "req") return head + `<h2>Pengajuan remedial murid</h2>${[...ds.remedReq].sort((a, b) => tsOf(b.at) - tsOf(a.at)).map(r => `<div class="card"><div class="item" style="border:0;padding:0"><b>${esc(r.name || "")}</b>${pill(r.status)}</div><div>${esc(r.subject)}</div><p class="small">${esc(r.reason || "")}</p>
       <div class="row2"><input id="rq_${r.id}" placeholder="Balasan (opsional)" value="${esc(r.reply || "")}"><span></span></div><div class="row2" style="margin-top:6px"><button data-act="nrq" data-id="${r.id}" data-s="disetujui">Setujui</button><button class="alt" data-act="nrq" data-id="${r.id}" data-s="ditolak">Tolak</button></div></div>`).join("") || empty("Belum ada pengajuan. Murid mengajukan lewat tombol Remedial di beranda mereka.")}`;
   const hm = await nHadirMap(studs.map(s => s.id)), rows = studs.map(s => ({s, n: nilaiOf(s.id, gm[s.id], ds, cfg, hm[s.id])}));
@@ -1519,6 +1895,7 @@ async function tNilai() {
     <div class="card"><h2>Rumus & bobot</h2><p class="small">P = harian+tugas (${cfg.w.harian}%), PTS (${cfg.w.pts}%), PAS (${cfg.w.pas}%), PAT (${cfg.w.pat}%). K = rata-rata kolom Job${cfg.incPrak ? " dan simulasi praktek" : ""}. Nilai rapor = P (${cfg.wP}%), K (${cfg.wK}%), Sikap (${cfg.wS}%), dan Kehadiran (${cfg.wH}%). Kehadiran = persen hadir dari tab Absensi sejak tanggal mulai di pengaturan Indikator. Bobot 0 berarti komponen itu tidak ikut dihitung. Tugas ${cfg.incTugas ? "dari menu Tugas ikut" : "tidak ikut"} dihitung sebagai nilai harian. Ujian yang belum diisi (mis. PAT di semester 1) tidak dihitung dan bobot lainnya menyesuaikan. Bobot di bawah bisa kamu ubah sesuai aturan sekolah, jumlahnya tidak harus 100.</p>
       <div class="row2">${f("nw1", "Bobot harian+tugas", cfg.w.harian)}${f("nw2", "Bobot PTS", cfg.w.pts)}</div><div class="row2">${f("nw4", "Bobot PAS", cfg.w.pas)}${f("nw3", "Bobot PAT", cfg.w.pat)}</div><div class="row2">${f("nwb", "Batas nilai", cfg.batas)}<span></span></div><div class="row2">${f("nwp", "Bobot P di rapor", cfg.wP)}${f("nwk", "Bobot K di rapor", cfg.wK)}</div><div class="row2">${f("nws", "Bobot sikap di rapor", cfg.wS)}${f("nwh", "Bobot kehadiran di rapor", cfg.wH)}</div>
       <label><input type="checkbox" id="nwt" ${cfg.incTugas ? "checked" : ""} style="width:auto"> Nilai tugas (menu Tugas) ikut dihitung harian</label>
+      <label><input type="checkbox" id="nwl" ${cfg.incLab ? "checked" : ""} style="width:auto"> Lab Kelistrikan (simulasi) ikut dihitung keterampilan (K) dan grafik kelistrikan</label>
       <label><input type="checkbox" id="nwr" ${cfg.incPrak ? "checked" : ""} style="width:auto"> Simulasi praktek ikut dihitung keterampilan (K)</label>
       <label><input type="checkbox" id="nwc" ${cfg.capRemed ? "checked" : ""} style="width:auto"> Nilai remed paling tinggi sama dengan batas nilai</label>
       <button style="margin-top:8px" data-act="nwsave">Simpan bobot</button></div>`;
@@ -1555,7 +1932,7 @@ A.nusave = async () => {
   await syncPub();
 };
 async function syncPub() {
-  const cfg = await nCfg(), ds = await loadAll("users", "grades", "taskSubs", "simPrak", "packs", "pracScores", "questions", "submissions", "assignments"), gm = Object.fromEntries(ds.grades.map(g => [g.id, g]));
+  const cfg = await nCfg(), ds = await loadAll("users", "grades", "taskSubs", "simPrak", "packs", "pracScores", "questions", "submissions", "assignments", "labResults"), gm = Object.fromEntries(ds.grades.map(g => [g.id, g]));
   const hm = (cfg.pub.akhir || cfg.pub.prog) ? await nHadirMap(studentsOf(ds).map(s => s.id)) : {};
   for (const s of studentsOf(ds)) {
     const g = gm[s.id] || {}, d = {uid: s.id}; let any = false;
@@ -1573,6 +1950,8 @@ A.npub = async el => {
   else if (!confirm(on ? "Umumkan nilai " + k.toUpperCase() + " ke semua murid? Mereka hanya melihat nilai mereka sendiri." : "Tarik nilai " + k.toUpperCase() + " dari murid?")) return;
   cfg.pub = {...cfg.pub, [k]: on}; await nSaveCfg(cfg); await syncPub(); toast(on ? (el.dataset.u ? "Diperbarui" : "Nilai diumumkan") : "Nilai ditarik"); render();
 };
+A.labreset = async el => { if (!confirm("Hapus nilai lab murid ini?")) return; await deleteDoc(doc(db, "labResults", el.dataset.id)); inval("labResults"); toast("Nilai lab dihapus"); render(); };
+A.labresetts = async el => { const all = await load("labResults"); if (!confirm("Hapus semua nilai Cari gangguan murid ini?")) return; for (const r of all.filter(r => r.uid === el.dataset.u && /^ts_/.test(r.sys))) await deleteDoc(doc(db, "labResults", r.id)); inval("labResults"); toast("Dihapus"); render(); };
 A.nrq = async el => { await updateDoc(doc(db, "remedReq", el.dataset.id), {status: el.dataset.s, reply: val("rq_" + el.dataset.id)}); inval("remedReq"); toast("Tersimpan"); render(); };
 A.csvnilai = () => downloadCsv(S.csvNilai, "nilai-rapor.csv");
 A.nwsave = async () => {
@@ -1580,7 +1959,7 @@ A.nwsave = async () => {
   const nv = {harian: g("nw1"), pts: g("nw2"), pas: g("nw4"), pat: g("nw3")}, wP = g("nwp"), wK = g("nwk"), wS = g("nws"), wH = g("nwh"), batas = g("nwb");
   if ([...Object.values(nv), wP, wK, wS, wH, batas].some(x => isNaN(x) || x < 0 || x > 100) || batas === 0) return alert("Semua angka harus 0-100.");
   if (wP + wK + wS + wH === 0 || nv.harian + nv.pts + nv.pas + nv.pat === 0) return alert("Jumlah bobot tidak boleh 0.");
-  Object.assign(cfg, {w: nv, wP, wK, wS, wH, batas, incTugas: $i("nwt").checked, incPrak: $i("nwr").checked, capRemed: $i("nwc").checked}); await nSaveCfg(cfg); if (cfg.pub.akhir || cfg.pub.prog) await syncPub(); toast("Bobot tersimpan"); render();
+  Object.assign(cfg, {w: nv, wP, wK, wS, wH, batas, incTugas: $i("nwt").checked, incPrak: $i("nwr").checked, incLab: $i("nwl").checked, capRemed: $i("nwc").checked}); await nSaveCfg(cfg); if (cfg.pub.akhir || cfg.pub.prog) await syncPub(); toast("Bobot tersimpan"); render();
 };
 
 </script>
