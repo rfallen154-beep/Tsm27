@@ -287,17 +287,37 @@ function streakOf(subs) {
   while (set.has(c)) { n++; c = addDays(c, -1); }
   return n;
 }
-const badgesOf = c => {
-  const b = [];
-  if (c.streak >= 3) b.push(["🔥", "Streak 3 hari"]);
-  if (c.streak >= 7) b.push(["⚡", "Streak 7 hari"]);
-  if (c.xp >= 50) b.push(["⭐", "50 XP"]);
-  if (c.xp >= 200) b.push(["🏆", "200 XP"]);
-  if (c.hadir >= 10) b.push(["📅", "Rajin hadir"]);
-  if (c.kompTotal > 0 && c.kompDone === c.kompTotal) b.push(["✅", "Semua kompeten"]);
-  if (c.simBest >= 80) b.push(["🎯", "Simulasi 80+"]);
-  return b;
-};
+/* Lencana: id, ikon, nama, cara mendapat, syarat. c = konteks murid */
+const BADGES = [
+  ["streak3", "🔥", "Api Semangat", "Jawab soal harian 3 hari berturut-turut", c => c.streak >= 3],
+  ["streak7", "⚡", "Petir Konsisten", "Jawab soal harian 7 hari berturut-turut", c => c.streak >= 7],
+  ["xp50", "⭐", "Bintang Bengkel", "Kumpulkan 50 XP", c => c.xp >= 50],
+  ["xp200", "🏆", "Juara Oli", "Kumpulkan 200 XP", c => c.xp >= 200],
+  ["hadir10", "📅", "Rajin Hadir", "Hadir 10 hari", c => c.hadir >= 10],
+  ["hadir30", "🐓", "Si Rajin Absen", "Hadir 30 hari", c => c.hadir >= 30],
+  ["komp", "✅", "Semua Kompeten", "Semua unit kompetensi berstatus K", c => c.kompTotal > 0 && c.kompDone === c.kompTotal],
+  ["sim80", "🎯", "Jago Simulasi", "Nilai simulasi ujian 80 ke atas", c => c.simBest >= 80],
+  ["detektif", "🕵️", "Detektif Kelistrikan", "Semua kasus Cari gangguan di Lab lulus (nilai 78 ke atas)", c => c.tsPass >= c.tsTotal && c.tsTotal > 0],
+  ["tangan", "🧊", "Tangan Dingin", "Dapat nilai 100 di salah satu rangkaian Lab", c => c.labPerfect],
+  ["kuis", "🧠", "Otak Komponen", "Nilai 100 di Kuis Kenali Komponen", c => c.kuis100],
+  ["tugas", "📚", "Tuntas Tugas", "Semua tugas sudah dikumpulkan", c => c.tugasTotal > 0 && c.tugasDone >= c.tugasTotal]
+];
+const badgesOf = c => BADGES.filter(b => b[4](c)).map(b => [b[1], b[2], b[0]]);
+/* Gelar montir mengikuti level (100 XP per level) */
+const GELAR = [[1, "Calon Montir"], [2, "Montir Magang"], [3, "Montir Muda"], [4, "Montir Handal"], [5, "Montir Andalan"], [6, "Montir Ahli"], [8, "Master Bengkel"]];
+const gelarOf = level => GELAR.filter(g => level >= g[0]).pop()[1];
+/* Suara efek kecil (dibuat dengan WebAudio, tanpa file). Bisa dimatikan; pilihan tersimpan di HP murid. */
+let audCtx = null;
+const sfxOn = () => { try { return localStorage.getItem("sfx") !== "off"; } catch (e) { return true; } };
+const sfxSet = on => { try { localStorage.setItem("sfx", on ? "on" : "off"); } catch (e) {} };
+function sfx(kind) {
+  if (!sfxOn()) return;
+  try {
+    audCtx = audCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const seq = {ok: [[660, 0], [880, .11]], bad: [[220, 0], [165, .14]], level: [[523, 0], [659, .12], [784, .24], [1047, .36]], badge: [[784, 0], [988, .1], [1319, .2]], tap: [[600, 0]]}[kind] || [];
+    seq.forEach(([f, t]) => { const o = audCtx.createOscillator(), g = audCtx.createGain(), t0 = audCtx.currentTime + t; o.type = kind === "bad" ? "sawtooth" : "triangle"; o.frequency.value = f; g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(.12, t0 + .02); g.gain.exponentialRampToValueAtTime(.0001, t0 + .22); o.connect(g); g.connect(audCtx.destination); o.start(t0); o.stop(t0 + .25); });
+  } catch (e) {}
+}
 const attCounts = (att, prefix) => { const m = prefix ? att.filter(a => a.date.startsWith(prefix)) : att; const c = k => m.filter(a => a.status === k).length; return {H: c("H"), I: c("I"), S: c("S"), A: c("A")}; };
 const simScoreOf = r => { if (r.score != null) return r.score; if (!r.qids || !r.ans || !r.qids.every(q => q in keyCache)) return null; return Math.round(r.qids.filter((q, i) => keyCache[q] === r.ans[i]).length / r.qids.length * 100); };
 const simBestOf = rs => rs.reduce((m, r) => Math.max(m, simScoreOf(r) || 0), 0);
@@ -415,7 +435,7 @@ async function studentRender() {
   loading("TSM27");
   const prof = await ensureProfile();
   if (!prof.nis || !prof.kelas) S.page = "profil";
-  const pages = {home: pHome, soal: pSoal, simulasi: pSim, simprak: pSimPrak, ujian: pExam, prakpack: pPackPrak, praktek: pPraktek, tugas: pTugas, logbook: pLogbook, izin: pIzin, lab: pLab, remed: pRemed, nilaiujian: pNilaiUjian, grafik: pGrafik, absen: pAbsen, jadwal: pJadwal, kompetensi: pKomp, profil: pProfil, kartu: pKartu};
+  const pages = {home: pHome, soal: pSoal, simulasi: pSim, simprak: pSimPrak, ujian: pExam, prakpack: pPackPrak, praktek: pPraktek, tugas: pTugas, logbook: pLogbook, izin: pIzin, lab: pLab, lencana: pLencana, remed: pRemed, nilaiujian: pNilaiUjian, grafik: pGrafik, absen: pAbsen, jadwal: pJadwal, kompetensi: pKomp, profil: pProfil, kartu: pKartu};
   const html = await (pages[S.page] || pHome)(prof);
   shell(esc((prof.name || me.displayName || "Murid").split(" ")[0]), html, sNav());
 }
@@ -430,7 +450,8 @@ async function pHome(prof) {
   const t = today(), xpT = xpFor(me.uid, ds), tot = totalXpOf(ds), ready = tot ? Math.round(xpT / tot * 100) : 0, px = praktekXp(me.uid, ds), xp = xpT + px.got;
   const level = Math.floor(xp / XP_PER_LEVEL) + 1, inLevel = xp % XP_PER_LEVEL, streak = streakOf(ds.submissions);
   const kompDone = ds.units.filter(u => ds.competency.some(c => c.unitId === u.id && c.status === "K")).length;
-  const bd = badgesOf({streak, xp, hadir: attCounts(ds.attendance).H, kompDone, kompTotal: ds.units.length, simBest: simBestOf(ds.simResults)});
+  const bc = badgeCtx(ds, {streak, xp, kompDone, kompTotal: ds.units.length}), bd = badgesOf(bc), gelar = gelarOf(level);
+  celebrate(level, bd);
   const attToday = ds.attendance.find(a => a.date === t);
   const pendingTasks = ds.assignments.filter(a => !ds.taskSubs.some(s => s.aid === a.id)).length;
   const nextEv = myEvents(ds.schedule)[0];
@@ -442,12 +463,12 @@ async function pHome(prof) {
   const qt = await quoteToday();
   return `<div class="hero"><div style="display:flex;gap:12px;align-items:center">${avatar(prof, 56)}<div><div style="opacity:.85;font-size:13px">${greetingWord()},</div>
       <div style="font-size:20px;font-weight:700">${esc((prof.name || "").split(" ")[0])}</div><div style="font-size:12px;opacity:.85">${esc(prof.kelas)} · NIS ${esc(prof.nis)}</div></div></div>
-    <div style="display:flex;align-items:center;gap:14px;margin-top:14px">${ring(inLevel, level)}<div style="flex:1"><div style="font-weight:700">Level ${level} · ${xp} XP</div>
+    <div style="display:flex;align-items:center;gap:14px;margin-top:14px">${ring(inLevel, level)}<div style="flex:1"><div style="font-weight:700">Level ${level} · ${esc(gelar)}</div><div class="small" style="color:#e0e7ff">${xp} XP</div>
       <div class="small" style="color:#e0e7ff">${xpT} XP teori${px.n ? " + " + px.got + " XP praktek" : ""}</div>
       <div class="small" style="color:#e0e7ff">${XP_PER_LEVEL - inLevel} XP lagi ke level ${level + 1}</div>
       <div style="margin-top:6px;font-size:13px">Kesiapan teori <b>${ready}%</b></div><div class="bar" style="background:#ffffff40;height:10px"><div style="width:${ready}%;background:#fde68a"></div></div>
       <div style="margin-top:6px;font-size:13px">Kesiapan praktek <b>${px.pct == null ? "belum ada nilai" : px.pct + "%"}</b></div><div class="bar" style="background:#ffffff40;height:10px"><div style="width:${px.pct || 0}%;background:#86efac"></div></div></div></div>
-    <div style="margin-top:12px;font-size:13px">🔥 Streak <b>${streak} hari</b> ${bd.map(b => `<span title="${b[1]}">${b[0]}</span>`).join(" ")}</div></div>
+    <div style="margin-top:12px;font-size:13px">🔥 Streak <b>${streak} hari</b> · <a href="#" data-act="go" data-p="lencana" style="color:#fde68a">Lencana ${bd.length}/${BADGES.length}</a> ${bd.map(b => `<span title="${b[1]}">${b[0]}</span>`).join(" ")}</div></div>
     <div class="card" style="border-left:5px solid #f59e0b;background:#fffbeb"><div class="small" style="color:#92400e">✨ Semangat hari ini</div><div style="font-size:15px;margin-top:4px;font-style:italic;color:#1f2937">“${esc(qt)}”</div></div>
     ${ds.ujikom[0] ? `<div class="card" style="text-align:center;border:2px solid ${ds.ujikom[0].result === "lulus" ? "#16a34a" : "#dc2626"}"><div class="small">Hasil Uji Kompetensi</div><div style="font-size:26px;font-weight:800;color:${ds.ujikom[0].result === "lulus" ? "#16a34a" : "#dc2626"}">${ds.ujikom[0].result === "lulus" ? "🎉 KOMPETEN / LULUS" : "BELUM LULUS"}</div>${ds.ujikom[0].note ? `<div class="small">${esc(ds.ujikom[0].note)}</div>` : ""}</div>` : ""}
     ${ds.notes.length ? `<div class="card" style="border-left:5px solid #7c3aed"><h2>💬 Catatan dari guru</h2>${[...ds.notes].sort((a, b) => tsOf(b.at) - tsOf(a.at)).slice(0, 5).map(n => `<div class="item"><span>${esc(n.text)}<br><span class="small">${tsOf(n.at) ? new Date(tsOf(n.at) * 1000).toLocaleDateString("id-ID") : ""}</span></span></div>`).join("")}</div>` : ""}
@@ -505,6 +526,7 @@ A.ans = async el => {
   el.disabled = true;
   await setDoc(doc(db, "submissions", me.uid + "_" + el.dataset.q), {uid: me.uid, qid: el.dataset.q, choice: +el.dataset.c, at: serverTimestamp()});
   inval("submissions"); await ensureKeys([el.dataset.q]);
+  if (keyCache[el.dataset.q] !== undefined) sfx(keyCache[el.dataset.q] === +el.dataset.c ? "ok" : "bad");
   const y = window.scrollY; await render(); window.scrollTo(0, y);
 };
 
@@ -762,6 +784,7 @@ async function pProfil(prof) {
       ${f("php", "No. HP", prof.hp || "", "tel")}<label>Alamat</label><textarea id="paddr" rows="2">${esc(prof.address || "")}</textarea>
       ${f("pdream", "Cita-cita / hobi", prof.dream || "")}<label>Email</label><input value="${esc(me.email)}" disabled>
       <button data-act="psave">Simpan Profil</button></div>
+    <div class="card"><div class="item" style="border:0;padding:0"><span><b>Suara efek</b><br><span class="small">Bunyi kecil saat jawaban benar atau salah, naik level, dan dapat lencana.</span></span><button class="${sfxOn() ? "" : "alt"}" data-act="sfxtoggle">${sfxOn() ? "🔊 Nyala" : "🔇 Mati"}</button></div></div>
     ${complete ? `<button class="alt" data-act="go" data-p="kartu" style="width:100%;margin-bottom:10px">🎓 Kartu Hasil (cetak / PDF)</button>` : ""}`;
 }
 A.pphoto = async el => {
@@ -1295,15 +1318,15 @@ A.labcheck = async () => {
     return {t: c.t, hint: c.hint, ok: c.cases.every(k => k.fn(labSim(st.sys, st.wires, k.sw || {}, k.rm || {})))};
   });
   const final = rows.every(r => r.ok) ? 100 : rows.filter(r => r.ok).length * per;
-  const saved = await labSave(st.sys, final); st.res = {score: final, rows, saved}; labRedraw();
+  sfx(final >= BATAS ? "ok" : "bad"); const saved = await labSave(st.sys, final); st.res = {score: final, rows, saved}; labRedraw();
 };
 A.tsopen = el => { S.ts = {id: el.dataset.id, t: tsMake(el.dataset.id), seen: [], wrong: 0, done: false, msg: ""}; render(); };
 A.tspt = el => { if (!S.ts.seen.includes(el.dataset.p)) S.ts.seen.push(el.dataset.p); S.ts.msg = ""; render(); };
 A.tsans = async el => {
   const st = S.ts, t = st.t;
   if (!st.seen.length) return alert("Lakukan pengukuran dulu sebelum menyimpulkan.");
-  if (el.dataset.o !== t.ans) { st.wrong++; st.msg = "Belum tepat. Baca lagi hasil ukurmu (percobaan salah: " + st.wrong + ")."; return render(); }
-  st.score = Math.max(0, 70 - 20 * st.wrong) + tsStep(st.seen.length, t.par); st.done = true; st.msg = "";
+  if (el.dataset.o !== t.ans) { sfx("bad"); st.wrong++; st.msg = "Belum tepat. Baca lagi hasil ukurmu (percobaan salah: " + st.wrong + ")."; return render(); }
+  st.score = Math.max(0, 70 - 20 * st.wrong) + tsStep(st.seen.length, t.par); st.done = true; st.msg = ""; sfx("ok");
   st.saved = await labSave("ts_" + st.id, st.score); render();
 };
 A.kqopen = () => { S.kq = kqMake(); render(); };
@@ -1311,7 +1334,7 @@ A.kqnew = () => { S.kq = kqMake(); render(); window.scrollTo(0, 0); };
 A.kqpick = el => { if (S.kq.done) return; S.kq.ans[+el.dataset.q] = +el.dataset.o; const y = window.scrollY; render().then(() => window.scrollTo(0, y)); };
 A.kqcheck = async () => {
   const q = S.kq; if (q.qs.some((_, i) => q.ans[i] === undefined)) return alert("Jawab semua soal dulu.");
-  q.score = q.qs.filter((x, i) => q.ans[i] === x.a).length * 10; q.done = true; q.saved = await labSave("kq_1", q.score); render(); window.scrollTo(0, 0);
+  q.score = q.qs.filter((x, i) => q.ans[i] === x.a).length * 10; q.done = true; sfx(q.score >= BATAS ? "ok" : "bad"); q.saved = await labSave("kq_1", q.score); render(); window.scrollTo(0, 0);
 };
 
 /* ---- Quote harian: bawaan + tambahan guru (settings/quotes). Satu quote per hari, sama untuk semua murid ---- */
@@ -1397,6 +1420,36 @@ async function quoteToday() {
   const own = (c.list || []).filter(x => x && typeof x === "string"), pool = c.builtin === false && own.length ? own : [...QUOTES, ...own];
   return pool[dayNo() % pool.length];
 }
+
+/* ---- Gelar, lencana, perayaan, suara ---- */
+function badgeCtx(ds, base) {
+  const lr = ds.labResults || [], best = k => (lr.find(x => x.sys === k) || {}).score;
+  return {...base, hadir: attCounts(ds.attendance).H, simBest: simBestOf(ds.simResults),
+    tsPass: LAB_TS.filter(t => best("ts_" + t.id) >= BATAS).length, tsTotal: LAB_TS.length,
+    labPerfect: lr.some(r => !/^(ts|kq)_/.test(r.sys || "") && r.score === 100), kuis100: best("kq_1") === 100,
+    tugasTotal: ds.assignments.length, tugasDone: ds.assignments.filter(a => ds.taskSubs.some(s => s.aid === a.id)).length};
+}
+function celebrate(level, bd) { // sekali per kenaikan level / lencana baru, dibandingkan dengan yang tersimpan di HP ini
+  try {
+    const k = "seen_" + me.uid, old = JSON.parse(localStorage.getItem(k) || "null"), ids = bd.map(b => b[2]);
+    localStorage.setItem(k, JSON.stringify({lv: level, b: ids}));
+    if (!old) return;
+    const newB = bd.filter(b => !old.b.includes(b[2]));
+    if (level > old.lv) { sfx("level"); setTimeout(() => toast("🎉 Naik ke level " + level + ": " + gelarOf(level)), 300); }
+    else if (newB.length) { sfx("badge"); setTimeout(() => toast("🏅 Lencana baru: " + newB.map(b => b[0] + " " + b[1]).join(", ")), 300); }
+  } catch (e) {}
+}
+async function pLencana() {
+  const ds = await loadAll("questions", "submissions", "units", "competency", "assignments", "taskSubs", "attendance", "simResults", "simPrak", "practice", "packs", "pracScores", "labResults");
+  await ensureKeys([...ds.submissions.map(s => s.qid), ...ds.simResults.filter(r => r.score == null).flatMap(r => r.qids || [])]);
+  const xp = xpFor(me.uid, ds) + praktekXp(me.uid, ds).got, level = Math.floor(xp / XP_PER_LEVEL) + 1;
+  const kompDone = ds.units.filter(u => ds.competency.some(c => c.unitId === u.id && c.status === "K")).length;
+  const c = badgeCtx(ds, {streak: streakOf(ds.submissions), xp, kompDone, kompTotal: ds.units.length}), got = new Set(badgesOf(c).map(b => b[2]));
+  return backBtn() + `<div class="card" style="text-align:center"><div class="small">Gelarmu</div><div style="font-size:24px;font-weight:800">${esc(gelarOf(level))}</div><div class="small">Level ${level} · ${xp} XP</div></div>
+    <h2>Lencana (${got.size}/${BADGES.length})</h2>${BADGES.map(b => `<div class="card" style="display:flex;gap:12px;align-items:center;${got.has(b[0]) ? "" : "opacity:.5"}"><div style="font-size:32px;${got.has(b[0]) ? "" : "filter:grayscale(1)"}">${b[1]}</div><div><b>${esc(b[2])}</b><div class="small">${esc(b[3])}</div></div><div style="margin-left:auto">${got.has(b[0]) ? "✅" : "🔒"}</div></div>`).join("")}
+    <h2>Gelar montir</h2><div class="card small">${GELAR.map(([l, n]) => `Level ${l}+ · <b>${esc(n)}</b>`).join("<br>")}</div>`;
+}
+A.sfxtoggle = () => { sfxSet(!sfxOn()); if (sfxOn()) sfx("ok"); render(); };
 
 /* =================== GURU =================== */
 const TABS = [["home", "🏠 Beranda"], ["rekap", "📊 Rekap"], ["indikator", "📈 Indikator"], ["nilai", "🧮 Nilai"], ["absensi", "📍 Absensi"], ["soal", "📝 Soal"], ["praktek", "🎬 Praktek"], ["tugas", "📚 Tugas"], ["logbook", "📒 Logbook"], ["kompetensi", "✅ Kompetensi"], ["ujikom", "🎓 Ujikom"], ["paket", "🧪 Paket Simulasi"], ["simprak", "🛠 Sim. Praktek (awal)"], ["jadwal", "🗓 Jadwal"], ["info", "📢 Info & Backup"]];
