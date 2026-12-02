@@ -439,6 +439,7 @@ async function pHome(prof) {
   const tile = (page, ic, label, sub, g) => `<button class="tile" data-act="go" data-p="${page}" style="background:linear-gradient(135deg,${g})"><span class="ic">${ic}</span><span>${label}<br><small>${sub}</small></span></button>`;
   const cd = exam && exam.date ? (() => { const d = daysTo(exam.date); return `<div class="card" style="background:#eef2ff;display:flex;justify-content:space-between;align-items:center"><div><b>${esc(exam.title || "Uji Kompetensi")}</b><div class="small">${fmtDate(exam.date)}</div></div><div style="font-size:24px;font-weight:700;color:#4f46e5;text-align:right">${d > 0 ? d + " hari" : d === 0 ? "Hari ini!" : "Selesai"}</div></div>`; })() : "";
   const anns = [...ds.announcements].sort((a, b) => tsOf(b.createdAt) - tsOf(a.createdAt)).slice(0, 3);
+  const qt = await quoteToday();
   return `<div class="hero"><div style="display:flex;gap:12px;align-items:center">${avatar(prof, 56)}<div><div style="opacity:.85;font-size:13px">${greetingWord()},</div>
       <div style="font-size:20px;font-weight:700">${esc((prof.name || "").split(" ")[0])}</div><div style="font-size:12px;opacity:.85">${esc(prof.kelas)} · NIS ${esc(prof.nis)}</div></div></div>
     <div style="display:flex;align-items:center;gap:14px;margin-top:14px">${ring(inLevel, level)}<div style="flex:1"><div style="font-weight:700">Level ${level} · ${xp} XP</div>
@@ -447,6 +448,7 @@ async function pHome(prof) {
       <div style="margin-top:6px;font-size:13px">Kesiapan teori <b>${ready}%</b></div><div class="bar" style="background:#ffffff40;height:10px"><div style="width:${ready}%;background:#fde68a"></div></div>
       <div style="margin-top:6px;font-size:13px">Kesiapan praktek <b>${px.pct == null ? "belum ada nilai" : px.pct + "%"}</b></div><div class="bar" style="background:#ffffff40;height:10px"><div style="width:${px.pct || 0}%;background:#86efac"></div></div></div></div>
     <div style="margin-top:12px;font-size:13px">🔥 Streak <b>${streak} hari</b> ${bd.map(b => `<span title="${b[1]}">${b[0]}</span>`).join(" ")}</div></div>
+    <div class="card" style="border-left:5px solid #f59e0b;background:#fffbeb"><div class="small" style="color:#92400e">✨ Semangat hari ini</div><div style="font-size:15px;margin-top:4px;font-style:italic;color:#1f2937">“${esc(qt)}”</div></div>
     ${ds.ujikom[0] ? `<div class="card" style="text-align:center;border:2px solid ${ds.ujikom[0].result === "lulus" ? "#16a34a" : "#dc2626"}"><div class="small">Hasil Uji Kompetensi</div><div style="font-size:26px;font-weight:800;color:${ds.ujikom[0].result === "lulus" ? "#16a34a" : "#dc2626"}">${ds.ujikom[0].result === "lulus" ? "🎉 KOMPETEN / LULUS" : "BELUM LULUS"}</div>${ds.ujikom[0].note ? `<div class="small">${esc(ds.ujikom[0].note)}</div>` : ""}</div>` : ""}
     ${ds.notes.length ? `<div class="card" style="border-left:5px solid #7c3aed"><h2>💬 Catatan dari guru</h2>${[...ds.notes].sort((a, b) => tsOf(b.at) - tsOf(a.at)).slice(0, 5).map(n => `<div class="item"><span>${esc(n.text)}<br><span class="small">${tsOf(n.at) ? new Date(tsOf(n.at) * 1000).toLocaleDateString("id-ID") : ""}</span></span></div>`).join("")}</div>` : ""}
     ${ds.nilaiPub[0] && nilaiSecs(ds.nilaiPub[0]).length ? `<button class="tile" data-act="go" data-p="nilaiujian" style="margin-bottom:14px;min-height:0;background:linear-gradient(135deg,#16a34a,#0d9488)"><span class="ic">📋</span><span>Nilai Ujian<br><small>Nilai dari guru</small></span></button>` : ""}
@@ -1121,28 +1123,81 @@ function labBox() {
 const labRedraw = () => { const b = document.getElementById("labbox"); if (b) b.innerHTML = labBox(); };
 
 /* ---------- cari gangguan ---------- */
-const LAB_TS = [
-  {id: "t1", sys: "Penerangan", title: "Lampu kepala tidak menyala (1)", complaint: "Kunci ON, saklar lampu ON, lampu kepala mati. Klakson dan lampu lain juga mati.", pts: [["a", "Tegangan aki", "12,4 V"], ["b", "Tegangan masuk sekring", "12,4 V"], ["c", "Tegangan keluar sekring", "0 V"], ["d", "Tegangan keluar kunci kontak (kunci ON)", "0 V"], ["e", "Tegangan masuk lampu", "0 V"], ["f", "Hambatan massa lampu ke rangka", "0 Ω (baik)"]], opts: [["x", "Kunci kontak rusak"], ["y", "Sekring putus"], ["z", "Bohlam lampu putus"], ["w", "Massa lampu longgar"]], ans: "y", why: "Tegangan ada sebelum sekring (12,4 V) tetapi nol setelahnya. Berarti sekring putus. Cari penyebab putusnya (korslet/beban berlebih) sebelum memasang sekring baru."},
-  {id: "t2", sys: "Penerangan", title: "Lampu kepala tidak menyala (2)", complaint: "Lampu kepala mati, sekring dicek dan masih baik.", pts: [["a", "Tegangan aki", "12,4 V"], ["b", "Tegangan keluar sekring", "12,3 V"], ["c", "Tegangan masuk kunci kontak", "12,3 V"], ["d", "Tegangan keluar kunci kontak (kunci ON)", "0 V"], ["e", "Tegangan masuk lampu", "0 V"], ["f", "Hambatan massa lampu ke rangka", "0 Ω (baik)"]], opts: [["x", "Sekring putus"], ["y", "Bohlam putus"], ["z", "Kontak kunci kontak tidak menyambung"], ["w", "Aki lemah"]], ans: "z", why: "Tegangan ada di masuk kunci kontak, tetapi tidak keluar saat kunci ON. Kontak di dalam kunci tidak menyambung."},
-  {id: "t3", sys: "Penerangan", title: "Lampu kepala mati, tegangan ada", complaint: "Lampu kepala mati, tetapi lampu sein dan klakson normal.", pts: [["a", "Tegangan masuk lampu (+ ke massa)", "12,2 V"], ["b", "Hambatan massa lampu ke rangka", "0 Ω (baik)"], ["c", "Hambatan filamen bohlam", "OL (tak terhingga)"], ["d", "Tegangan keluar saklar lampu", "12,2 V"]], opts: [["x", "Bohlam lampu putus"], ["y", "Saklar lampu rusak"], ["z", "Sekring putus"], ["w", "Kunci kontak rusak"]], ans: "x", why: "Tegangan sampai ke lampu dan massa baik, tetapi filamen terbuka (OL). Bohlam putus."},
-  {id: "t4", sys: "Penerangan", title: "Lampu redup", complaint: "Lampu kepala menyala redup dan sering berkedip, padahal aki penuh.", pts: [["a", "Tegangan aki", "12,6 V"], ["b", "Tegangan masuk lampu", "12,3 V"], ["c", "Tegangan jatuh antara lampu (−) dan rangka", "4,5 V"], ["d", "Hambatan kabel massa lampu ke rangka", "8 Ω"], ["e", "Hambatan filamen bohlam", "Normal"]], opts: [["x", "Aki lemah"], ["y", "Bohlam salah daya"], ["z", "Sekring longgar"], ["w", "Massa lampu berkarat/longgar"]], ans: "w", why: "Tegangan sampai ke lampu, tetapi ada jatuh tegangan besar di jalur massa (8 Ω, 4,5 V). Bersihkan dan kencangkan massa."},
-  {id: "t5", sys: "Pengisian", title: "Aki tidak terisi", complaint: "Lampu makin redup saat mesin hidup dan aki cepat habis.", pts: [["a", "Tegangan aki (mesin mati)", "12,3 V"], ["b", "Tegangan aki (mesin 4000 rpm)", "12,1 V"], ["c", "Tegangan AC antar kabel spul (4000 rpm)", "0 V"], ["d", "Hambatan spul pengisian", "OL (tak terhingga)"], ["e", "Hambatan massa kiprok ke rangka", "0 Ω (baik)"]], opts: [["x", "Kiprok rusak"], ["y", "Spul pengisian putus"], ["z", "Aki sulfasi"], ["w", "Sekring putus"]], ans: "y", why: "Spul tidak menghasilkan AC dan hambatannya terbuka (OL). Spul pengisian putus."},
-  {id: "t6", sys: "Pengisian", title: "Aki mendidih dan bohlam sering putus", complaint: "Bohlam sering putus dan air aki cepat berkurang.", pts: [["a", "Tegangan aki (mesin mati)", "12,6 V"], ["b", "Tegangan aki (mesin 4000 rpm)", "16,8 V"], ["c", "Tegangan AC antar kabel spul (4000 rpm)", "Normal"], ["d", "Hambatan massa kiprok ke rangka", "0 Ω (baik)"]], opts: [["x", "Kiprok (regulator) rusak, tegangan tidak dibatasi"], ["y", "Spul putus"], ["z", "Sekring putus"], ["w", "Kabel massa aki longgar"]], ans: "x", why: "Spul normal tetapi tegangan aki 16,8 V jauh di atas batas wajar (sekitar 14,5 V). Kiprok gagal membatasi tegangan."},
-  {id: "t7", sys: "Starter", title: "Tombol starter tidak merespons", complaint: "Tombol starter ditekan, tidak ada bunyi klik relay, lampu normal.", pts: [["a", "Tegangan aki", "12,4 V"], ["b", "Tegangan keluar kunci kontak (ON)", "12,3 V"], ["c", "Tegangan antar dua terminal kumparan relay saat tombol ditekan", "0 V"], ["d", "Kontinuitas tombol starter saat ditekan", "OL (putus)"], ["e", "Tegangan di kabel besar masuk relay", "12,4 V"]], opts: [["x", "Motor starter rusak"], ["y", "Aki lemah"], ["z", "Tombol starter tidak menyambung"], ["w", "Relay terbakar"]], ans: "z", why: "Daya ke relay ada, tetapi tombol tidak menyambungkan rangkaian kumparan saat ditekan (OL). Tombol rusak."},
-  {id: "t8", sys: "Starter", title: "Klik tapi motor tidak berputar", complaint: "Relay berbunyi klik saat tombol ditekan, tetapi motor starter hanya berdecit/tidak berputar dan lampu meredup.", pts: [["a", "Tegangan aki (diam)", "11,3 V"], ["b", "Tegangan aki saat tombol starter ditekan", "7,8 V"], ["c", "Tegangan kumparan relay saat ditekan", "Ada (relay bekerja)"], ["d", "Hambatan massa motor starter ke rangka", "0 Ω (baik)"]], opts: [["x", "Aki lemah, tegangan jatuh saat beban"], ["y", "Tombol starter rusak"], ["z", "Kunci kontak rusak"], ["w", "Spul pengisian putus"]], ans: "x", why: "Relay bekerja dan massa baik, tetapi tegangan aki jatuh sampai 7,8 V saat beban. Aki sudah lemah."},
-  {id: "t9", sys: "Pengapian", title: "Tidak ada percikan, lampu normal", complaint: "Mesin tidak mau hidup, busi tidak memercik, semua lampu normal.", pts: [["a", "Tegangan keluar kunci kontak (ON)", "12,3 V"], ["b", "Tegangan masuk saklar engine stop", "12,3 V"], ["c", "Tegangan keluar saklar engine stop (posisi RUN)", "0 V"], ["d", "Tegangan B+ masuk CDI", "0 V"], ["e", "Hambatan massa CDI ke rangka", "0 Ω (baik)"]], opts: [["x", "CDI rusak"], ["y", "Pulser putus"], ["z", "Saklar engine stop tidak menyambung"], ["w", "Koil rusak"]], ans: "z", why: "Tegangan masuk ke saklar engine stop ada, tapi tidak keluar walau di RUN. Saklar itu rusak, sehingga CDI tidak mendapat daya."},
-  {id: "t10", sys: "Pengapian", title: "Percikan hilang, daya CDI ada", complaint: "Busi tidak memercik. Kunci ON, CDI mendapat daya.", pts: [["a", "Tegangan B+ masuk CDI", "12,2 V"], ["b", "Hambatan massa CDI ke rangka", "0 Ω (baik)"], ["c", "Hambatan koil primer dan sekunder", "Normal"], ["d", "Hambatan koil pulser", "OL (tak terhingga)"]], opts: [["x", "Pulser putus"], ["y", "Koil rusak"], ["z", "Kunci kontak rusak"], ["w", "Busi kotor"]], ans: "x", why: "Daya dan koil baik, tetapi koil pulser terbuka (OL), jadi CDI tidak menerima sinyal."},
-  {id: "t11", sys: "Pengapian", title: "Percikan hilang, CDI dan pulser baik", complaint: "Busi tidak memercik padahal CDI dan pulser baik.", pts: [["a", "Tegangan B+ masuk CDI", "12,2 V"], ["b", "Hambatan koil pulser", "Normal"], ["c", "Hambatan primer koil pengapian", "OL (tak terhingga)"], ["d", "Hambatan sekunder koil pengapian", "OL (tak terhingga)"]], opts: [["x", "Koil pengapian putus"], ["y", "Pulser putus"], ["z", "Aki lemah"], ["w", "Kiprok rusak"]], ans: "x", why: "CDI dan pulser normal, tetapi kumparan primer dan sekunder koil terbuka. Koil rusak."},
-  {id: "t12", sys: "Pengapian", title: "Percikan lemah di busi", complaint: "Mesin sulit hidup, percikan lemah. Kelistrikan lain normal.", pts: [["a", "Tegangan B+ masuk CDI", "12,3 V"], ["b", "Hambatan pulser dan koil", "Normal"], ["c", "Periksa busi dilepas", "Elektroda berkarbon tebal dan basah"], ["d", "Celah elektroda busi", "Hampir tertutup"]], opts: [["x", "CDI rusak"], ["y", "Busi kotor/berkarbon"], ["z", "Spul pengisian putus"], ["w", "Sekring putus"]], ans: "y", why: "Seluruh komponen listrik normal, tetapi busi berkarbon dan basah sehingga percikan lemah. Bersihkan atau ganti busi."},
-  {id: "t13", sys: "Rangkaian DC", title: "Dua lampu seri mati bersamaan", complaint: "Dua lampu dirangkai seri dengan aki 12 V. Keduanya mati.", pts: [["a", "Tegangan aki", "12,4 V"], ["b", "Tegangan melintang lampu 1", "0 V"], ["c", "Tegangan melintang lampu 2", "12,4 V"]], opts: [["x", "Lampu 1 putus"], ["y", "Lampu 2 putus"], ["z", "Aki habis"], ["w", "Saklar rusak"]], ans: "y", why: "Pada rangkaian seri yang terbuka, seluruh tegangan muncul di komponen yang putus. Tegangan 12,4 V melintang lampu 2, jadi lampu 2 putus."},
-  {id: "t14", sys: "Rangkaian DC", title: "Satu lampu paralel mati", complaint: "Dua lampu dirangkai paralel. Lampu 1 mati, lampu 2 tetap menyala.", pts: [["a", "Tegangan aki", "12,4 V"], ["b", "Tegangan melintang lampu 1", "12,3 V"], ["c", "Hambatan filamen lampu 1", "OL (tak terhingga)"]], opts: [["x", "Saklar rusak"], ["y", "Aki lemah"], ["z", "Kabel dari aki putus"], ["w", "Lampu 1 putus"]], ans: "w", why: "Lampu 2 menyala, jadi sumber dan jalur bersama baik. Tegangan ada di lampu 1 tetapi filamennya OL. Lampu 1 putus."},
-  {id: "t15", sys: "Sein dan flasher", title: "Sein menyala terus", complaint: "Saklar sein kiri ditekan, lampu sein menyala terus dan tidak berkedip.", pts: [["a", "Tegangan masuk flasher (kaki B)", "12,3 V"], ["b", "Hambatan kaki E ke massa", "0 Ω (baik)"], ["c", "Tegangan kaki L saat sein aktif", "12,2 V tetap (tidak berdenyut)"], ["d", "Hambatan bohlam sein", "Normal"]], opts: [["x", "Bohlam sein putus"], ["y", "Flasher rusak (kontak menempel)"], ["z", "Massa flasher putus"], ["w", "Kunci kontak rusak"]], ans: "y", why: "Semua masukan normal, tetapi tegangan di kaki L tetap konstan dan tidak berdenyut. Flasher tidak lagi memutus-menyambung, jadi flasher rusak."},
-  {id: "t16", sys: "Sein dan flasher", title: "Sein kiri berkedip cepat", complaint: "Sein kanan berkedip normal, tetapi sein kiri berkedip sangat cepat.", pts: [["a", "Tegangan masuk flasher (kaki B)", "12,3 V"], ["b", "Sisi kanan: berkedip", "Normal"], ["c", "Hambatan bohlam sein kiri depan", "Normal"], ["d", "Hambatan bohlam sein kiri belakang", "OL (tak terhingga)"]], opts: [["x", "Flasher rusak"], ["y", "Saklar sein kiri rusak"], ["z", "Bohlam sein kiri belakang putus"], ["w", "Aki lemah"]], ans: "z", why: "Sisi kanan normal sehingga flasher baik. Bohlam kiri belakang putus mengurangi beban, dan flasher berkedip lebih cepat."},
-  {id: "t17", sys: "Sein dan flasher", title: "Sein mati total", complaint: "Sein kiri dan kanan tidak menyala sama sekali, lampu lain normal.", pts: [["a", "Tegangan masuk flasher (kaki B)", "12,3 V"], ["b", "Tegangan kaki L saat sein aktif", "0 V"], ["c", "Hambatan kaki E ke massa", "OL (putus)"], ["d", "Hambatan bohlam sein", "Normal"]], opts: [["x", "Bohlam sein putus semua"], ["y", "Sekring putus"], ["z", "Saklar sein rusak"], ["w", "Massa flasher (kaki E) putus"]], ans: "w", why: "Daya masuk ada dan bohlam normal, tetapi kaki E flasher elektronik tidak bermassa, jadi flasher tidak bekerja."},
-  {id: "t18", sys: "Relay", title: "Klakson tidak bunyi, relay tidak klik", complaint: "Tombol klakson ditekan, klakson diam dan tidak terdengar klik relay.", pts: [["a", "Tegangan aki", "12,4 V"], ["b", "Tegangan kaki 30", "12,3 V"], ["c", "Hambatan kaki 85 ke massa", "0 Ω (baik)"], ["d", "Tegangan kaki 86 saat tombol ditekan", "0 V"], ["e", "Kontinuitas tombol klakson saat ditekan", "OL (putus)"]], opts: [["x", "Relay rusak"], ["y", "Klakson rusak"], ["z", "Sekring putus"], ["w", "Tombol klakson tidak menyambung"]], ans: "w", why: "Sekring dan massa baik (kaki 30 bertegangan, kaki 85 bermassa), tetapi kaki 86 tidak mendapat tegangan saat tombol ditekan karena tombol terbuka."},
-  {id: "t19", sys: "Relay", title: "Relay klik, klakson diam", complaint: "Tombol klakson ditekan, relay berbunyi klik, tetapi klakson diam.", pts: [["a", "Tegangan kaki 30", "12,3 V"], ["b", "Tegangan kaki 86 saat ditekan", "12,2 V"], ["c", "Hambatan kaki 85 ke massa", "0 Ω (baik)"], ["d", "Tegangan kaki 87 saat ditekan", "0 V"], ["e", "Hambatan massa klakson", "0 Ω (baik)"]], opts: [["x", "Tombol klakson rusak"], ["y", "Kontak relay (30 ke 87) tidak menyambung"], ["z", "Klakson rusak"], ["w", "Massa relay (kaki 85) putus"]], ans: "y", why: "Kumparan bekerja (klik, kaki 86 bertegangan, kaki 85 bermassa) dan kaki 30 bertegangan, tetapi kaki 87 tetap 0 V. Kontak relay 30 ke 87 aus atau terbakar."}
-];
-const tsStep = n => n <= 3 ? 30 : n === 4 ? 20 : n === 5 ? 10 : 0;
+/* Cari gangguan: tiap keluarga rangkaian punya beberapa kemungkinan kerusakan. Kerusakan DIPILIH ACAK setiap kali kasus dibuka,
+   hasil ukur dihitung dari kerusakan itu (nilai normal + nilai yang berubah), jadi murid tidak bisa menghafal jawabannya. */
+const TS_FAM = {
+  lampu: {sys: "Penerangan", pts: [["a", "Tegangan aki", "12,4 V"], ["b", "Tegangan masuk sekring", "12,4 V"], ["c", "Tegangan keluar sekring", "12,3 V"], ["d", "Tegangan keluar kunci kontak (kunci ON)", "12,2 V"], ["e", "Tegangan keluar saklar lampu (ON)", "12,2 V"], ["f", "Tegangan masuk lampu", "12,2 V"], ["g", "Hambatan filamen bohlam", "Normal"], ["h", "Hambatan massa lampu ke rangka", "0 Ω (baik)"], ["i", "Tegangan jatuh pada jalur massa lampu", "0,1 V"]],
+    faults: [
+      {id: "sekring", n: "Sekring putus", c: "Kunci ON, saklar lampu ON, lampu kepala mati. Lampu lain juga mati.", o: {c: "0 V", d: "0 V", e: "0 V", f: "0 V"}, why: "Tegangan ada sebelum sekring tetapi nol setelahnya. Sekring putus. Cari juga penyebab putusnya (korslet atau beban berlebih) sebelum diganti."},
+      {id: "kunci", n: "Kunci kontak tidak menyambung", c: "Lampu kepala mati dan sekring dicek masih baik.", o: {d: "0 V", e: "0 V", f: "0 V"}, why: "Tegangan ada masuk ke kunci kontak tetapi tidak keluar saat kunci ON. Kontak di dalam kunci rusak."},
+      {id: "saklar", n: "Saklar lampu rusak", c: "Lampu kepala mati, kunci kontak ON normal, sekring baik.", o: {e: "0 V", f: "0 V"}, why: "Tegangan keluar kunci kontak ada tetapi tidak keluar dari saklar lampu yang sudah ON. Saklar lampu rusak."},
+      {id: "kabel", n: "Kabel/konektor ke lampu putus", c: "Lampu kepala mati, saklar dan kunci terasa normal.", o: {f: "0 V"}, why: "Tegangan keluar saklar ada tetapi tidak sampai ke lampu. Kabel atau konektor di antaranya putus atau lepas."},
+      {id: "bohlam", n: "Bohlam putus", c: "Lampu kepala mati, tetapi lampu sein dan klakson normal.", o: {g: "OL (tak terhingga)"}, why: "Tegangan sampai ke lampu dan massa baik, tetapi filamen terbuka (OL). Bohlam putus."},
+      {id: "massa", n: "Massa lampu berkarat/longgar", c: "Lampu kepala menyala redup dan sering berkedip, padahal aki penuh.", o: {h: "8 Ω", i: "4,5 V"}, why: "Tegangan sampai ke lampu, tetapi ada jatuh tegangan besar di jalur massa (8 Ω, 4,5 V). Bersihkan dan kencangkan massa."}]},
+  isi: {sys: "Pengisian", pts: [["a", "Tegangan aki (mesin mati)", "12,4 V"], ["b", "Tegangan aki (mesin 4000 rpm)", "14,4 V"], ["c", "Tegangan AC antar kabel spul (4000 rpm)", "Normal"], ["d", "Hambatan spul pengisian", "Normal"], ["e", "Hambatan massa kiprok ke rangka", "0 Ω (baik)"], ["f", "Tegangan aki setelah diisi penuh dan didiamkan 1 jam", "12,6 V"]],
+    faults: [
+      {id: "spul", n: "Spul pengisian putus", c: "Lampu makin redup saat mesin hidup dan aki cepat habis.", o: {b: "12,1 V", c: "0 V", d: "OL (tak terhingga)"}, why: "Spul tidak menghasilkan AC dan hambatannya terbuka (OL). Spul pengisian putus."},
+      {id: "kiprok", n: "Kiprok tidak menyalurkan arus ke aki", c: "Lampu redup saat mesin hidup dan aki cepat habis.", o: {b: "12,1 V"}, why: "Spul menghasilkan AC normal dan massa kiprok baik, tetapi aki tidak terisi. Kiprok yang rusak."},
+      {id: "over", n: "Kiprok tidak membatasi tegangan", c: "Bohlam sering putus dan air aki cepat berkurang.", o: {b: "16,8 V"}, why: "Spul normal tetapi tegangan aki 16,8 V jauh di atas batas wajar (sekitar 14,5 V). Kiprok gagal membatasi tegangan."},
+      {id: "massakp", n: "Massa kiprok putus", c: "Aki tidak terisi walau spul sudah diperiksa.", o: {b: "12,1 V", e: "OL (putus)"}, why: "Spul normal tetapi kiprok tidak bermassa (OL), sehingga tidak bisa bekerja dan aki tidak terisi."},
+      {id: "aki", n: "Aki rusak (sulfasi)", c: "Aki cepat habis walau sudah dicas, starter lemah.", o: {f: "10,5 V"}, why: "Sistem pengisian normal (14,4 V saat 4000 rpm), tetapi tegangan aki jatuh cepat setelah diisi dan didiamkan. Aki sulfasi atau sel rusak."}]},
+  starter: {sys: "Starter", pts: [["a", "Tegangan aki (diam)", "12,4 V"], ["b", "Tegangan aki saat tombol starter ditekan", "10,8 V"], ["c", "Tegangan keluar kunci kontak (ON)", "12,3 V"], ["d", "Kontinuitas tombol starter saat ditekan", "0 Ω (menyambung)"], ["e", "Tegangan kumparan relay starter saat ditekan", "12,2 V"], ["f", "Bunyi klik relay starter", "Ada"], ["g", "Tegangan di terminal motor starter saat ditekan", "11,8 V"], ["h", "Hambatan massa motor starter ke rangka", "0 Ω (baik)"]],
+    faults: [
+      {id: "tombol", n: "Tombol starter tidak menyambung", c: "Tombol starter ditekan, tidak ada bunyi klik relay, lampu normal.", o: {d: "OL (putus)", e: "0 V", f: "Tidak ada", g: "0 V"}, why: "Daya ke tombol ada, tetapi tombol tidak menyambungkan rangkaian kumparan relay saat ditekan (OL). Tombol rusak."},
+      {id: "aki", n: "Aki lemah (tegangan jatuh saat beban)", c: "Relay klik, tetapi motor hanya berdecit atau tidak berputar dan lampu meredup.", o: {a: "11,3 V", b: "7,8 V", g: "7,6 V"}, why: "Relay bekerja dan massa baik, tetapi tegangan aki jatuh sampai 7,8 V saat beban. Aki sudah lemah."},
+      {id: "kunci", n: "Kunci kontak tidak menyambung", c: "Tombol starter ditekan tidak ada reaksi, semua lampu indikator mati.", o: {c: "0 V", e: "0 V", f: "Tidak ada", g: "0 V"}, why: "Tegangan ada sampai kunci kontak tetapi tidak keluar saat ON. Kunci kontak rusak."},
+      {id: "relay", n: "Kontak relay starter aus/terbakar", c: "Tombol starter ditekan, relay berbunyi klik tetapi motor sama sekali diam.", o: {g: "0 V"}, why: "Kumparan relay bekerja (klik, 12,2 V) tetapi tegangan tidak sampai ke motor starter. Kontak relay rusak."},
+      {id: "motor", par: 5, n: "Motor starter rusak (arang habis)", c: "Relay klik, aki baik, tetapi motor starter tidak berputar.", o: {}, why: "Aki dan relay baik, tegangan sampai ke motor (11,8 V) dan massa baik, tetapi motor tetap tidak berputar. Motor starter rusak."},
+      {id: "massam", n: "Massa motor starter putus", c: "Relay klik, motor starter diam walau aki baik.", o: {h: "OL (putus)"}, why: "Tegangan sampai ke motor tetapi massanya terbuka (OL), jadi arus tidak bisa mengalir. Massa motor starter putus."}]},
+  api: {sys: "Pengapian", pts: [["a", "Tegangan keluar kunci kontak (ON)", "12,3 V"], ["b", "Tegangan keluar saklar engine stop (RUN)", "12,3 V"], ["c", "Tegangan B+ masuk CDI", "12,3 V"], ["d", "Hambatan massa CDI ke rangka", "0 Ω (baik)"], ["e", "Hambatan koil pulser", "Normal"], ["f", "Hambatan primer koil pengapian", "Normal"], ["g", "Hambatan sekunder koil pengapian", "Normal"], ["h", "Kondisi busi (dilepas)", "Bersih, celah normal"]],
+    faults: [
+      {id: "stop", n: "Saklar engine stop tidak menyambung", c: "Mesin tidak mau hidup, busi tidak memercik, semua lampu normal.", o: {b: "0 V", c: "0 V"}, why: "Tegangan keluar kunci kontak ada, tetapi tidak keluar dari saklar engine stop walau di RUN. CDI tidak mendapat daya."},
+      {id: "pulser", n: "Koil pulser putus", c: "Busi tidak memercik padahal kunci ON dan CDI mendapat daya.", o: {e: "OL (tak terhingga)"}, why: "Daya dan koil baik, tetapi koil pulser terbuka (OL), jadi CDI tidak menerima sinyal."},
+      {id: "koil", n: "Koil pengapian putus", c: "Busi tidak memercik padahal CDI dan pulser baik.", o: {f: "OL (tak terhingga)", g: "OL (tak terhingga)"}, why: "CDI dan pulser normal, tetapi kumparan primer dan sekunder koil terbuka. Koil rusak."},
+      {id: "busi", n: "Busi kotor/berkarbon", c: "Mesin sulit hidup, percikan lemah. Kelistrikan lain normal.", o: {h: "Berkarbon tebal dan basah, celah hampir tertutup"}, why: "Seluruh komponen listrik normal, tetapi busi berkarbon dan basah sehingga percikan lemah. Bersihkan atau ganti busi."},
+      {id: "massa", n: "Massa CDI putus", c: "Busi tidak memercik, daya ke CDI terukur ada.", o: {d: "OL (putus)"}, why: "Tegangan masuk CDI ada tetapi massanya terbuka (OL). CDI tidak bisa bekerja tanpa massa."},
+      {id: "kunci", n: "Kunci kontak tidak menyambung", c: "Mesin tidak hidup, lampu dan klakson juga mati.", o: {a: "0 V", b: "0 V", c: "0 V"}, why: "Tidak ada tegangan keluar dari kunci kontak, sehingga seluruh rangkaian mati. Kunci kontak rusak."},
+      {id: "cdi", par: 7, n: "CDI rusak", c: "Busi tidak memercik padahal semua komponen sudah diperiksa.", o: {}, why: "Daya, massa, pulser, dan koil semuanya normal, tetapi tidak ada percikan. Yang tersisa adalah CDI, jadi CDI rusak."}]},
+  seri: {sys: "Rangkaian DC", pts: [["a", "Tegangan aki", "12,4 V"], ["b", "Tegangan melintang lampu 1", "0 V"], ["c", "Tegangan melintang lampu 2", "0 V"], ["d", "Tegangan melintang saklar (posisi ON)", "0 V"], ["e", "Tegangan melintang kabel penghubung lampu 1 dan 2", "0 V"]],
+    faults: [
+      {id: "l1", n: "Lampu 1 putus", c: "Dua lampu dirangkai seri dengan aki 12 V. Keduanya mati.", o: {b: "12,4 V"}, why: "Pada rangkaian seri yang terbuka, seluruh tegangan muncul di komponen yang putus. 12,4 V melintang lampu 1, jadi lampu 1 putus."},
+      {id: "l2", n: "Lampu 2 putus", c: "Dua lampu dirangkai seri dengan aki 12 V. Keduanya mati.", o: {c: "12,4 V"}, why: "Pada rangkaian seri yang terbuka, seluruh tegangan muncul di komponen yang putus. 12,4 V melintang lampu 2, jadi lampu 2 putus."},
+      {id: "sak", n: "Saklar rusak", c: "Dua lampu dirangkai seri dengan aki 12 V. Saklar ON, keduanya mati.", o: {d: "12,4 V"}, why: "Seluruh tegangan muncul melintang saklar walau sudah ON. Kontak saklar tidak menyambung."},
+      {id: "kbl", n: "Kabel penghubung putus", c: "Dua lampu dirangkai seri dengan aki 12 V. Keduanya mati.", o: {e: "12,4 V"}, why: "Seluruh tegangan muncul melintang kabel penghubung. Kabel antara lampu 1 dan 2 putus."}]},
+  par: {sys: "Rangkaian DC", pts: [["a", "Tegangan aki", "12,4 V"], ["b", "Tegangan melintang lampu 1", "12,3 V"], ["c", "Tegangan melintang lampu 2", "12,3 V"], ["d", "Hambatan filamen lampu 1", "Normal"], ["e", "Hambatan filamen lampu 2", "Normal"]],
+    faults: [
+      {id: "p1", n: "Lampu 1 putus", c: "Dua lampu dirangkai paralel. Lampu 1 mati, lampu 2 tetap menyala.", o: {d: "OL (tak terhingga)"}, why: "Lampu 2 menyala, jadi sumber dan jalur bersama baik. Tegangan ada di lampu 1 tetapi filamennya OL. Lampu 1 putus."},
+      {id: "p2", n: "Lampu 2 putus", c: "Dua lampu dirangkai paralel. Lampu 2 mati, lampu 1 tetap menyala.", o: {e: "OL (tak terhingga)"}, why: "Lampu 1 menyala, jadi sumber dan jalur bersama baik. Tegangan ada di lampu 2 tetapi filamennya OL. Lampu 2 putus."},
+      {id: "c1", n: "Kabel cabang lampu 1 putus", c: "Dua lampu dirangkai paralel. Lampu 1 mati, lampu 2 tetap menyala.", o: {b: "0 V"}, why: "Filamen lampu 1 normal tetapi tidak ada tegangan di lampu 1, padahal lampu 2 menyala. Kabel cabang ke lampu 1 putus."},
+      {id: "c2", n: "Kabel cabang lampu 2 putus", c: "Dua lampu dirangkai paralel. Lampu 2 mati, lampu 1 tetap menyala.", o: {c: "0 V"}, why: "Filamen lampu 2 normal tetapi tidak ada tegangan di lampu 2, padahal lampu 1 menyala. Kabel cabang ke lampu 2 putus."}]},
+  sein: {sys: "Sein dan flasher", pts: [["a", "Tegangan masuk flasher (kaki B)", "12,3 V"], ["b", "Hambatan kaki E flasher ke massa", "0 Ω (baik)"], ["c", "Tegangan kaki L saat sein aktif", "12,2 V berdenyut (normal)"], ["d", "Hambatan bohlam sein kiri depan", "Normal"], ["e", "Hambatan bohlam sein kiri belakang", "Normal"], ["f", "Tegangan keluar saklar sein kiri saat ditekan", "12,2 V"]],
+    faults: [
+      {id: "tempel", n: "Flasher rusak (kontak menempel)", c: "Saklar sein kiri ditekan, lampu sein menyala terus dan tidak berkedip.", o: {c: "12,2 V tetap (tidak berdenyut)"}, why: "Semua masukan normal, tetapi tegangan di kaki L tetap konstan dan tidak berdenyut. Flasher tidak lagi memutus-menyambung, jadi flasher rusak."},
+      {id: "cepat", n: "Bohlam sein kiri belakang putus", c: "Sein kanan berkedip normal, tetapi sein kiri berkedip sangat cepat.", o: {e: "OL (tak terhingga)", c: "Berdenyut cepat"}, why: "Flasher dan saklar baik. Bohlam kiri belakang putus mengurangi beban, dan flasher berkedip lebih cepat."},
+      {id: "massaf", n: "Massa flasher (kaki E) putus", c: "Sein kiri dan kanan tidak menyala sama sekali, lampu lain normal.", o: {b: "OL (putus)", c: "0 V"}, why: "Daya masuk ada dan bohlam normal, tetapi kaki E flasher tidak bermassa, jadi flasher tidak bekerja."},
+      {id: "saklar", n: "Saklar sein kiri rusak", c: "Sein kanan normal, tetapi sein kiri tidak menyala sama sekali.", o: {f: "0 V"}, why: "Flasher bekerja (tegangan berdenyut) dan bohlam normal, tetapi tidak ada tegangan keluar saklar sein kiri saat ditekan. Saklar rusak."},
+      {id: "mati", n: "Flasher mati (tidak bekerja)", c: "Sein kiri dan kanan tidak menyala, lampu lain normal.", o: {c: "0 V"}, why: "Daya masuk dan massa flasher baik, bohlam normal, tetapi tidak ada keluaran di kaki L. Flasher rusak dan tidak bekerja."}]},
+  relay: {sys: "Relay", pts: [["a", "Tegangan kaki 30 (dari aki lewat sekring)", "12,3 V"], ["b", "Hambatan kaki 85 ke massa", "0 Ω (baik)"], ["c", "Tegangan kaki 86 saat tombol ditekan", "12,2 V"], ["d", "Kontinuitas tombol klakson saat ditekan", "0 Ω (menyambung)"], ["e", "Bunyi klik relay", "Ada"], ["f", "Tegangan kaki 87 saat tombol ditekan", "12,2 V"], ["g", "Hambatan massa klakson ke rangka", "0 Ω (baik)"]],
+    faults: [
+      {id: "sekring", n: "Sekring/kabel kaki 30 putus", c: "Tombol klakson ditekan, relay klik, klakson diam.", o: {a: "0 V", f: "0 V"}, why: "Kumparan bekerja (relay klik) tetapi kaki 30 tidak bertegangan, sehingga kaki 87 juga 0 V. Sekring atau kabel suplai putus."},
+      {id: "tombol", n: "Tombol klakson tidak menyambung", c: "Tombol klakson ditekan, klakson diam dan tidak terdengar klik relay.", o: {c: "0 V", d: "OL (putus)", e: "Tidak ada", f: "0 V"}, why: "Kaki 30 bertegangan dan kaki 85 bermassa, tetapi kaki 86 tidak mendapat tegangan saat tombol ditekan karena tombol terbuka."},
+      {id: "massa85", n: "Massa kumparan relay (kaki 85) putus", c: "Tombol klakson ditekan, klakson diam, relay tidak klik.", o: {b: "OL (putus)", e: "Tidak ada", f: "0 V"}, why: "Kaki 86 bertegangan tetapi kaki 85 tidak bermassa (OL), jadi kumparan tidak mengalir arus dan relay tidak bekerja."},
+      {id: "kontak", n: "Kontak relay (30 ke 87) tidak menyambung", c: "Tombol klakson ditekan, relay berbunyi klik, tetapi klakson diam.", o: {f: "0 V"}, why: "Kumparan bekerja (klik, kaki 86 bertegangan, kaki 85 bermassa) dan kaki 30 bertegangan, tetapi kaki 87 tetap 0 V. Kontak relay aus atau terbakar."},
+      {id: "massak", n: "Massa klakson putus", c: "Tombol klakson ditekan, relay klik, klakson diam.", o: {g: "OL (putus)"}, why: "Relay bekerja dan kaki 87 bertegangan, tetapi massa klakson terbuka (OL), jadi arus tidak mengalir."},
+      {id: "klakson", par: 6, n: "Klakson rusak", c: "Tombol klakson ditekan, relay klik, klakson diam.", o: {}, why: "Relay bekerja, kaki 87 bertegangan dan massa klakson baik, tetapi klakson tidak bunyi. Klakson itu sendiri rusak."}]}
+};
+/* 19 kasus tetap (id lama dipertahankan supaya nilai lama tetap cocok); isi kerusakan tiap kasus diacak */
+const LAB_TS = [["t1", "lampu", "Lampu kepala tidak menyala (1)"], ["t2", "lampu", "Lampu kepala tidak menyala (2)"], ["t3", "lampu", "Lampu kepala tidak menyala (3)"], ["t4", "lampu", "Lampu kepala bermasalah (4)"], ["t5", "isi", "Sistem pengisian bermasalah (1)"], ["t6", "isi", "Sistem pengisian bermasalah (2)"], ["t7", "starter", "Starter bermasalah (1)"], ["t8", "starter", "Starter bermasalah (2)"], ["t9", "api", "Mesin tidak ada percikan (1)"], ["t10", "api", "Mesin tidak ada percikan (2)"], ["t11", "api", "Mesin tidak ada percikan (3)"], ["t12", "api", "Mesin tidak ada percikan (4)"], ["t13", "seri", "Lampu seri mati"], ["t14", "par", "Lampu paralel bermasalah"], ["t15", "sein", "Sein bermasalah (1)"], ["t16", "sein", "Sein bermasalah (2)"], ["t17", "sein", "Sein bermasalah (3)"], ["t18", "relay", "Klakson dan relay bermasalah (1)"], ["t19", "relay", "Klakson dan relay bermasalah (2)"]].map(([id, fam, title]) => ({id, fam, title, sys: TS_FAM[fam].sys}));
+const tsLast = {};
+function tsMake(id) { // bangun satu kasus baru dengan kerusakan acak (tidak sama dengan kerusakan terakhir kasus ini)
+  const slot = LAB_TS.find(x => x.id === id), F = TS_FAM[slot.fam];
+  let last = tsLast[id]; try { last = last || localStorage.getItem("tsLast_" + id); } catch (e) {}
+  const pool = F.faults.filter(f => f.id !== last), f = pool[Math.floor(Math.random() * pool.length)];
+  tsLast[id] = f.id; try { localStorage.setItem("tsLast_" + id, f.id); } catch (e) {}
+  const opts = shuffle([f, ...shuffle(F.faults.filter(x => x !== f)).slice(0, 3)]).map(x => [x.id, x.n]);
+  return {id, title: slot.title, sys: slot.sys, complaint: f.c, pts: F.pts.map(([k, l, v]) => [k, l, f.o[k] !== undefined ? f.o[k] : v]), opts, ans: f.id, why: f.why, par: f.par || Math.max(2, Math.min(Object.keys(f.o).length, 3))};
+}
+const tsStep = (n, par = 2) => { const o = n - par; return o <= 1 ? 30 : o === 2 ? 20 : o === 3 ? 10 : 0; };
 
 /* ---------- kuis komponen ---------- */
 const LAB_BANK = [
@@ -1199,7 +1254,7 @@ function kqView() {
     + (q.done ? `<div class="card" style="border-left:5px solid ${q.score >= BATAS ? "#16a34a" : "#dc2626"}"><b style="font-size:22px">Nilai: ${q.score}</b><p class="small">${q.saved}</p><button data-act="kqnew">Ulangi dengan soal baru</button></div>` : `<button data-act="kqcheck" style="width:100%">Periksa jawaban</button>`);
 }
 function tsView() {
-  const t = LAB_TS.find(x => x.id === S.ts.id), st = S.ts;
+  const t = S.ts.t, st = S.ts;
   return `<button class="alt" data-act="labback" style="margin-bottom:10px">← Lab</button><h2>${esc(t.title)}</h2><div class="card"><div class="small">${esc(t.sys)}</div><p><b>Keluhan:</b> ${esc(t.complaint)}</p></div>
     <div class="card"><h3 style="margin:0 0 6px">Titik pengukuran</h3><p class="small">Tiap pengukuran dihitung sebagai satu langkah. Makin sedikit langkah, makin tinggi nilainya.</p>
       ${t.pts.map(([id, label, val]) => `<div class="item"><span class="small">${esc(label)}</span>${st.seen.includes(id) ? `<b>${esc(val)}</b>` : `<button class="alt" data-act="tspt" data-p="${id}" style="padding:4px 10px">Ukur</button>`}</div>`).join("")}<div class="small" style="margin-top:6px">Langkah terpakai: ${st.seen.length}</div></div>
@@ -1242,13 +1297,13 @@ A.labcheck = async () => {
   const final = rows.every(r => r.ok) ? 100 : rows.filter(r => r.ok).length * per;
   const saved = await labSave(st.sys, final); st.res = {score: final, rows, saved}; labRedraw();
 };
-A.tsopen = el => { S.ts = {id: el.dataset.id, seen: [], wrong: 0, done: false, msg: ""}; render(); };
+A.tsopen = el => { S.ts = {id: el.dataset.id, t: tsMake(el.dataset.id), seen: [], wrong: 0, done: false, msg: ""}; render(); };
 A.tspt = el => { if (!S.ts.seen.includes(el.dataset.p)) S.ts.seen.push(el.dataset.p); S.ts.msg = ""; render(); };
 A.tsans = async el => {
-  const st = S.ts, t = LAB_TS.find(x => x.id === st.id);
+  const st = S.ts, t = st.t;
   if (!st.seen.length) return alert("Lakukan pengukuran dulu sebelum menyimpulkan.");
   if (el.dataset.o !== t.ans) { st.wrong++; st.msg = "Belum tepat. Baca lagi hasil ukurmu (percobaan salah: " + st.wrong + ")."; return render(); }
-  st.score = Math.max(0, 70 - 20 * st.wrong) + tsStep(st.seen.length); st.done = true; st.msg = "";
+  st.score = Math.max(0, 70 - 20 * st.wrong) + tsStep(st.seen.length, t.par); st.done = true; st.msg = "";
   st.saved = await labSave("ts_" + st.id, st.score); render();
 };
 A.kqopen = () => { S.kq = kqMake(); render(); };
@@ -1258,6 +1313,90 @@ A.kqcheck = async () => {
   const q = S.kq; if (q.qs.some((_, i) => q.ans[i] === undefined)) return alert("Jawab semua soal dulu.");
   q.score = q.qs.filter((x, i) => q.ans[i] === x.a).length * 10; q.done = true; q.saved = await labSave("kq_1", q.score); render(); window.scrollTo(0, 0);
 };
+
+/* ---- Quote harian: bawaan + tambahan guru (settings/quotes). Satu quote per hari, sama untuk semua murid ---- */
+const QUOTES = [
+  "Mesin yang kamu rawat dengan sabar tidak akan mengkhianatimu di tengah jalan.",
+  "Satu baut yang dikencangkan dengan benar lebih berharga daripada seribu alasan.",
+  "Bengkel yang rapi lahir dari kebiasaan kecil: alat kembali ke tempatnya.",
+  "Montir hebat tidak malu bertanya. Montir hebat malu kalau tidak mau belajar.",
+  "Jangan langsung ganti komponen. Ukur dulu, baru yakin.",
+  "Gagal di jobsheet itu murah. Gagal di jalan raya itu mahal. Latihan sekarang.",
+  "Disiplin itu seperti oli: tidak terlihat, tapi tanpanya semuanya cepat rusak.",
+  "Hari ini kamu belajar membaca kerusakan. Besok kamu dipercaya memperbaiki.",
+  "Keselamatan kerja bukan aturan guru, itu cara supaya kamu pulang dengan tangan utuh.",
+  "Pelan tapi paham lebih baik daripada cepat tapi asal. Kecepatan datang setelah kebiasaan.",
+  "Skill tidak datang dari menonton. Skill datang dari tangan yang kotor oleh oli.",
+  "Setiap montir ahli pernah salah memasang baut pertamanya.",
+  "Kerjakan yang benar saat tidak ada yang melihat. Itu yang membentuk kualitasmu.",
+  "Alat yang bagus tidak berguna di tangan yang malas belajar.",
+  "Membaca buku manual itu bukan tanda lemah. Itu tanda montir yang teliti.",
+  "Kerusakan kecil yang dibiarkan hari ini jadi biaya besar besok. Begitu juga malas belajar.",
+  "Lulus bukan tujuan akhir. Tujuannya: dipercaya orang memegang motor mereka.",
+  "Jujur pada hasil ukur. Angka tidak pernah berbohong, tebakan sering.",
+  "Rapi di meja kerja, rapi di pikiran, rapi di hasil.",
+  "Mulai dari yang kamu bisa hari ini. Besok tambah satu hal baru.",
+  "Orang yang sabar membongkar akan lebih cepat memasang.",
+  "Tidak ada jalan pintas untuk jadi ahli, tapi ada jalan lurus: latihan yang konsisten.",
+  "Cek dua kali, kencangkan sekali. Itu kebiasaan montir yang dipercaya.",
+  "Kesalahan itu guru yang bayarannya murah kalau kamu belajar dari awal.",
+  "Mesin tidak peduli alasanmu. Dia peduli apakah kamu mengerjakan dengan benar.",
+  "Kelistrikan itu logika. Kalau kamu tertib mengukur, kamu tidak akan tersesat.",
+  "Kabel yang kamu rapikan hari ini menyelamatkan temanmu dari bingung besok.",
+  "Jangan takut kotor. Takutlah kalau tidak mau mencoba.",
+  "Bangga bukan karena cepat selesai, tapi karena hasilnya bisa dipertanggungjawabkan.",
+  "Kerja tim di bengkel: satu pegang kunci, satu pegang pikiran jernih.",
+  "Belajar sedikit tiap hari mengalahkan belajar banyak sehari sebelum ujian.",
+  "Konsisten itu membosankan, sampai hasilnya mengejutkan.",
+  "Percaya diri datang dari persiapan, bukan dari keberuntungan.",
+  "Tanya kenapa, bukan cuma bagaimana. Montir yang paham sebab akan paham obatnya.",
+  "Fokus pada prosesnya. Nilai akan menyusul.",
+  "Seorang montir yang jujur lebih mahal dari seribu alat canggih.",
+  "Hari yang melelahkan di bengkel adalah investasi untuk masa depan yang kamu bangun.",
+  "Rem yang kamu periksa dengan teliti adalah nyawa orang yang kamu tidak kenal.",
+  "Tepat waktu itu tanda hormat pada diri sendiri dan pada orang lain.",
+  "Jangan bandingkan kecepatanmu dengan orang lain. Bandingkan dengan dirimu kemarin.",
+  "Kalau belum bisa, itu artinya belum latihan cukup. Bukan tidak berbakat.",
+  "Roda gigi kecil menggerakkan mesin besar. Kebiasaan kecilmu menggerakkan masa depanmu.",
+  "Rapikan alat, rapikan catatan, rapikan niat.",
+  "Soal tersulit pun punya langkah pertama: baca yang diminta, lalu ukur.",
+  "Jangan berhenti di 'sudah menyala'. Pastikan 'sudah benar'.",
+  "Tangan terampil dibentuk oleh pengulangan, bukan oleh kebetulan.",
+  "Ketika bingung, kembali ke dasar: aki, sekring, massa, sambungan.",
+  "Setiap hari kamu belajar satu hal, setahun kamu punya 365 kemampuan baru.",
+  "Orang tua menyerahkan motor mereka karena percaya. Jaga kepercayaan itu.",
+  "Pekerjaan yang baik bicara lebih keras dari janji.",
+  "Berani mencoba, berani salah, berani memperbaiki. Itu proses jadi ahli.",
+  "Teliti di awal menghemat waktu di akhir.",
+  "Sistem pengisian, starter, pengapian: semuanya bisa dipelajari dengan sabar.",
+  "Teman yang mau berbagi ilmu membuat bengkel jadi tempat tumbuh.",
+  "Ilmu dari buku jadi kuat kalau diuji di jobsheet.",
+  "Tidak ada montir yang lahir pintar. Yang ada montir yang tidak berhenti belajar.",
+  "Doa, usaha, dan disiplin. Urutan tidak penting, ketiganya wajib ada.",
+  "Dengarkan bunyi mesin seperti kamu mendengarkan penjelasan guru: dengan perhatian.",
+  "Keluhan pelanggan adalah petunjuk pertama. Dengarkan sebelum membongkar.",
+  "Lap tanganmu, tetapi jangan lap tanggung jawabmu.",
+  "Hasil kerja yang rapi adalah tanda tangan seorang montir.",
+  "Kamu tidak harus hebat untuk memulai, tapi kamu harus memulai untuk jadi hebat.",
+  "Masa SMK adalah modal. Pakai sebaik mungkin sebelum dunia kerja menagihnya.",
+  "Teliti membaca soal, teliti membaca alat ukur, teliti membaca situasi.",
+  "Hari ini lelah, besok bangga. Teruskan.",
+  "Kerja keras diam-diam, hasilnya bicara sendiri.",
+  "Selalu ada ruang untuk jadi satu persen lebih baik hari ini.",
+  "Bangun pagi, hadir tepat waktu, kerjakan dengan benar. Itu resep sederhana yang jarang dijalankan.",
+  "Jangan sombong kalau sudah bisa, jangan minder kalau belum bisa.",
+  "Satu langkah tertib lebih baik dari sepuluh langkah terburu-buru.",
+  "Kenali sistemnya, baru perbaiki masalahnya.",
+  "Belajar dari kesalahan kemarin, bukan menyesalinya.",
+  "Masa depan montir cerdas dimulai dari kebiasaan membaca diagram kelistrikan.",
+  "Semangat! Hari ini kamu lebih dekat ke ahli daripada kemarin."
+];
+const dayNo = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000); };
+async function quoteToday() {
+  let c = {}; try { c = await getSet("quotes") || {}; } catch (e) {}
+  const own = (c.list || []).filter(x => x && typeof x === "string"), pool = c.builtin === false && own.length ? own : [...QUOTES, ...own];
+  return pool[dayNo() % pool.length];
+}
 
 /* =================== GURU =================== */
 const TABS = [["home", "🏠 Beranda"], ["rekap", "📊 Rekap"], ["indikator", "📈 Indikator"], ["nilai", "🧮 Nilai"], ["absensi", "📍 Absensi"], ["soal", "📝 Soal"], ["praktek", "🎬 Praktek"], ["tugas", "📚 Tugas"], ["logbook", "📒 Logbook"], ["kompetensi", "✅ Kompetensi"], ["ujikom", "🎓 Ujikom"], ["paket", "🧪 Paket Simulasi"], ["simprak", "🛠 Sim. Praktek (awal)"], ["jadwal", "🗓 Jadwal"], ["info", "📢 Info & Backup"]];
@@ -1512,14 +1651,24 @@ A.sdel = async el => { if (!confirm("Hapus jadwal ini?")) return; await deleteDo
 /* ---- Info, hitung mundur, backup ---- */
 async function tInfo() {
   const ds = await loadAll("announcements"), exam = await getSet("exam") || {}, sim = await getSet("sim") || {};
+  const qc = await getSet("quotes") || {}, qown = (qc.list || []).filter(x => typeof x === "string");
   const anns = [...ds.announcements].sort((a, b) => tsOf(b.createdAt) - tsOf(a.createdAt));
   return `<div class="card"><h2>Hitung mundur ujikom</h2><input id="etitle" placeholder="Nama ujian" value="${esc(exam.title || "Uji Kompetensi")}"><input id="edate" type="date" value="${esc(exam.date || "")}"><button data-act="esave">Simpan</button></div>
+    <div class="card"><h2>Quote harian murid</h2><p class="small">Murid melihat satu quote per hari di Beranda, sama untuk semua murid dan berganti tiap hari. Quote bawaan ada ${QUOTES.length}. Quote yang kamu tambah ikut masuk giliran harian.</p>
+      <textarea id="qtext" rows="2" placeholder="Tulis quote sendiri"></textarea><button data-act="qadd">Tambah quote</button>
+      ${qown.map((q, i) => `<div class="item"><span>${esc(q)}</span><button class="alt" data-act="qdel" data-i="${i}">Hapus</button></div>`).join("")}
+      <label style="margin-top:8px"><input type="checkbox" id="qbi" data-chg="qbi" ${qc.builtin === false ? "" : "checked"} style="width:auto"> Pakai juga quote bawaan${qown.length ? "" : " (wajib aktif kalau belum ada quote sendiri)"}</label>
+      <div class="small" style="margin-top:6px">Quote hari ini: <i>${esc(await quoteToday())}</i></div></div>
     <div class="card"><h2>Pengumuman</h2><textarea id="atext" rows="2" placeholder="Tulis pengumuman untuk semua murid"></textarea><button data-act="annadd">Kirim</button>
       ${anns.map(a => `<div class="item"><span>${esc(a.text)}<br><span class="small">${tsOf(a.createdAt) ? new Date(tsOf(a.createdAt) * 1000).toLocaleDateString("id-ID") : ""}</span></span><button class="alt" data-act="anndel" data-id="${a.id}">Hapus</button></div>`).join("")}</div>
     <div class="card ${sim.open ? "" : "warn"}"><h2>Kunci latihan mandiri: ${sim.open ? "TERBUKA" : "TERKUNCI"}</h2><p class="small">${sim.open ? "Murid bisa melihat nilai dan pembahasan soal latihan mandiri. Paket simulasi punya kunci sendiri di tab Paket Simulasi." : "Murid tetap bisa mengerjakan simulasi, tetapi nilai dan pembahasan baru tampil setelah kamu membukanya."}</p>
       <button class="${sim.open ? "red" : "green"}" data-act="simlock">${sim.open ? "Kunci kembali" : "Buka untuk murid"}</button></div>
     <div class="card"><h2>Backup data</h2><p class="small">Unduh semua data (murid, nilai, absensi, soal, dll) sebagai satu berkas JSON. Simpan di Google Drive. Jika tombol tidak mengunduh di aplikasi, buka TSM27 lewat Chrome.</p><button data-act="backup">Unduh backup</button><p class="small" id="bkmsg"></p></div>`;
 }
+const qSave = async c => { await setDoc(doc(db, "settings", "quotes"), c); delete cache["set:quotes"]; };
+A.qadd = async () => { const t = val("qtext").trim(); if (!t) return; if (t.length > 200) return alert("Maksimal 200 huruf."); const c = await getSet("quotes") || {}; await qSave({builtin: c.builtin !== false, list: [...(c.list || []), t]}); toast("Quote ditambah"); render(); };
+A.qdel = async el => { const c = await getSet("quotes") || {}, l = [...(c.list || [])]; l.splice(+el.dataset.i, 1); await qSave({builtin: l.length ? c.builtin !== false : true, list: l}); render(); };
+A.qbi = async el => { const c = await getSet("quotes") || {}; await qSave({builtin: el.checked || !(c.list || []).length, list: c.list || []}); render(); };
 A.esave = async () => { await setDoc(doc(db, "settings", "exam"), {title: val("etitle"), date: val("edate")}); delete cache["set:exam"]; toast("Tersimpan"); };
 A.annadd = async () => { if (!val("atext")) return; await addDoc(collection(db, "announcements"), {text: val("atext"), createdAt: serverTimestamp()}); pending("announcements"); render(); };
 A.anndel = async el => { await deleteDoc(doc(db, "announcements", el.dataset.id)); pending("announcements"); render(); };
