@@ -2335,8 +2335,8 @@ A.ngsave = async () => {
 };
 A.nusave = async () => {
   const m = S.nm || "mesin", studs = (await load("users")).filter(u => !TEACHER_EMAILS.includes(u.email));
-  for (const s of studs) for (const id of ["pts_", "ptsr_", "pas_", "pasr_", "pat_", "patr_"]) if (!nOk(nNum(id + s.id))) return alert("Nilai " + s.name + " harus 0-100.");
-  await nWriteGrades((uid, g0) => { const g = normG(g0); g.m = g.m || {}; const e = g.m[m] = g.m[m] || {}; const set = (k, id) => { const x = nNum(id + uid); if (x == null) delete e[k]; else e[k] = x; }; set("pts", "pts_"); set("ptsRem", "ptsr_"); set("pas", "pas_"); set("pasRem", "pasr_"); set("pat", "pat_"); set("patRem", "patr_"); const h = $i("sik_" + uid).value; if (!h) delete e.sikap; else if (!(e.sikap != null && predSikap(e.sikap) === h)) e.sikap = SIKAP_NUM[h]; return g; });
+  for (const s of studs.filter(s => $i("sik_" + s.id))) for (const id of ["pts_", "ptsr_", "pas_", "pasr_", "pat_", "patr_"]) if (!nOk(nNum(id + s.id))) return alert("Nilai " + s.name + " harus 0-100.");
+  await nWriteGrades((uid, g0) => { if (!$i("sik_" + uid)) return null; /* murid baru yang belum tampil di tabel: lewati */ const g = normG(g0); g.m = g.m || {}; const e = g.m[m] = g.m[m] || {}; const set = (k, id) => { const x = nNum(id + uid); if (x == null) delete e[k]; else e[k] = x; }; set("pts", "pts_"); set("ptsRem", "ptsr_"); set("pas", "pas_"); set("pasRem", "pasr_"); set("pat", "pat_"); set("patRem", "patr_"); const h = $i("sik_" + uid).value; if (!h) delete e.sikap; else if (!(e.sikap != null && predSikap(e.sikap) === h)) e.sikap = SIKAP_NUM[h]; return g; });
   await syncPub();
 };
 async function syncPub() {
