@@ -297,9 +297,20 @@ const BADGES = [
   ["hadir30", "🐓", "Si Rajin Absen", "Hadir 30 hari", c => c.hadir >= 30],
   ["komp", "✅", "Semua Kompeten", "Semua unit kompetensi berstatus K", c => c.kompTotal > 0 && c.kompDone === c.kompTotal],
   ["sim80", "🎯", "Jago Simulasi", "Nilai simulasi ujian 80 ke atas", c => c.simBest >= 80],
-  ["detektif", "🕵️", "Detektif Kelistrikan", "Semua kasus Cari gangguan di Lab lulus (nilai 78 ke atas)", c => c.tsPass >= c.tsTotal && c.tsTotal > 0],
-  ["tangan", "🧊", "Tangan Dingin", "Dapat nilai 100 di salah satu rangkaian Lab", c => c.labPerfect],
-  ["kuis", "🧠", "Otak Komponen", "Nilai 100 di Kuis Kenali Komponen", c => c.kuis100],
+  ["detektif", "🕵️", "Detektif Kelistrikan", "Semua kasus Cari gangguan di Lab lulus (nilai 78 ke atas)", c => c.tsPass >= c.tsTotal && c.tsTotal > 0, "lab"],
+  ["tangan", "🧊", "Tangan Dingin", "Dapat nilai 100 di salah satu rangkaian Lab", c => c.labPerfect, "lab"],
+  ["kuis", "🧠", "Otak Komponen", "Nilai 100 di Kuis Kenali Komponen", c => c.kuis100, "lab"],
+  ["anakbaru", "🔌", "Anak Baru Listrik", "Menyelesaikan rangkaian pertama di Lab", c => c.rangkaiDone > 0, "lab"],
+  ["terang", "💡", "Ahli Terang", "Nilai 100 di rangkaian Penerangan", c => c.sys100.penerangan, "lab"],
+  ["isi", "🔋", "Ahli Isi", "Nilai 100 di rangkaian Pengisian", c => c.sys100.pengisian, "lab"],
+  ["starter", "🛵", "Ahli Starter", "Nilai 100 di rangkaian Starter", c => c.sys100.starter, "lab"],
+  ["api", "⚡", "Ahli Api", "Nilai 100 di rangkaian Pengapian", c => c.sys100.pengapian, "lab"],
+  ["kedip", "🚦", "Ahli Kedip", "Nilai 100 di rangkaian Sein", c => c.sys100.sein, "lab"],
+  ["rangkaiall", "🧩", "Rangkai Semua", "Semua rangkaian di Lab dikerjakan dengan nilai 78 ke atas", c => c.rangkaiAll, "lab"],
+  ["elang", "🦅", "Mata Elang", "Menyelesaikan satu kasus Cari gangguan dengan nilai 100", c => c.ts100, "lab"],
+  ["pemburu", "🔎", "Pemburu Gangguan", "10 kasus Cari gangguan berbeda lulus (78 ke atas)", c => c.tsPass >= 10, "lab"],
+  ["simlulus", "🛠", "Lulus Simulasi", "Nilai Simulasi Praktek Kelistrikan 78 ke atas", c => c.skBest >= 78, "lab"],
+  ["simsejati", "🏁", "Montir Listrik Sejati", "Nilai Simulasi Praktek Kelistrikan 90 ke atas", c => c.skBest >= 90, "lab"],
   ["tugas", "📚", "Tuntas Tugas", "Semua tugas sudah dikumpulkan", c => c.tugasTotal > 0 && c.tugasDone >= c.tugasTotal]
 ];
 const badgesOf = c => BADGES.filter(b => b[4](c)).map(b => [b[1], b[2], b[0]]);
@@ -444,7 +455,7 @@ const ring = (pct, label) => { const r = 26, c = 2 * Math.PI * r; return `<svg w
 
 /* ---- Beranda ---- */
 async function pHome(prof) {
-  const ds = await loadAll("questions", "submissions", "units", "competency", "announcements", "assignments", "taskSubs", "schedule", "attendance", "simResults", "ujikom", "notes", "simPrak", "practice", "packs", "pracScores", "nilaiPub", "labResults");
+  const ds = await loadAll("questions", "submissions", "units", "competency", "announcements", "assignments", "taskSubs", "schedule", "attendance", "simResults", "ujikom", "notes", "simPrak", "practice", "packs", "pracScores", "nilaiPub", "labResults", "simKel");
   await ensureKeys([...ds.submissions.map(s => s.qid), ...ds.simResults.filter(r => r.score == null).flatMap(r => r.qids || [])]);
   const exam = await getSet("exam");
   const t = today(), xpT = xpFor(me.uid, ds), tot = totalXpOf(ds), ready = tot ? Math.round(xpT / tot * 100) : 0, px = praktekXp(me.uid, ds), xp = xpT + px.got;
@@ -1434,6 +1445,9 @@ function badgeCtx(ds, base) {
   return {...base, hadir: attCounts(ds.attendance).H, simBest: simBestOf(ds.simResults),
     tsPass: LAB_TS.filter(t => best("ts_" + t.id) >= BATAS).length, tsTotal: LAB_TS.length,
     labPerfect: lr.some(r => !/^(ts|kq)_/.test(r.sys || "") && r.score === 100), kuis100: best("kq_1") === 100,
+    rangkaiDone: lr.filter(r => !/^(ts|kq)_/.test(r.sys || "")).length, sys100: Object.fromEntries(["penerangan", "pengisian", "starter", "pengapian", "sein"].map(k => [k, best(k) === 100])),
+    rangkaiAll: Object.keys(LAB).every(k => best(k) >= BATAS), ts100: lr.some(r => /^ts_/.test(r.sys || "") && r.score >= 100),
+    skBest: skBest((ds.simKel || []).filter(r => r.status === "selesai")),
     tugasTotal: ds.assignments.length, tugasDone: ds.assignments.filter(a => ds.taskSubs.some(s => s.aid === a.id)).length};
 }
 function celebrate(level, bd) { // sekali per kenaikan level / lencana baru, dibandingkan dengan yang tersimpan di HP ini
@@ -1447,13 +1461,13 @@ function celebrate(level, bd) { // sekali per kenaikan level / lencana baru, dib
   } catch (e) {}
 }
 async function pLencana() {
-  const ds = await loadAll("questions", "submissions", "units", "competency", "assignments", "taskSubs", "attendance", "simResults", "simPrak", "practice", "packs", "pracScores", "labResults");
+  const ds = await loadAll("questions", "submissions", "units", "competency", "assignments", "taskSubs", "attendance", "simResults", "simPrak", "practice", "packs", "pracScores", "labResults", "simKel");
   await ensureKeys([...ds.submissions.map(s => s.qid), ...ds.simResults.filter(r => r.score == null).flatMap(r => r.qids || [])]);
   const xp = xpFor(me.uid, ds) + praktekXp(me.uid, ds).got, level = Math.floor(xp / XP_PER_LEVEL) + 1;
   const kompDone = ds.units.filter(u => ds.competency.some(c => c.unitId === u.id && c.status === "K")).length;
   const c = badgeCtx(ds, {streak: streakOf(ds.submissions), xp, kompDone, kompTotal: ds.units.length}), got = new Set(badgesOf(c).map(b => b[2]));
   return backBtn() + `<div class="card" style="text-align:center"><div class="small">Gelarmu</div><div style="font-size:24px;font-weight:800">${esc(gelarOf(level))}</div><div class="small">Level ${level} · ${xp} XP</div></div>
-    <h2>Lencana (${got.size}/${BADGES.length})</h2>${BADGES.map(b => `<div class="card" style="display:flex;gap:12px;align-items:center;${got.has(b[0]) ? "" : "opacity:.5"}"><div style="font-size:32px;${got.has(b[0]) ? "" : "filter:grayscale(1)"}">${b[1]}</div><div><b>${esc(b[2])}</b><div class="small">${esc(b[3])}</div></div><div style="margin-left:auto">${got.has(b[0]) ? "✅" : "🔒"}</div></div>`).join("")}
+    <h2>Lencana (${got.size}/${BADGES.length})</h2>${[["", "Umum"], ["lab", "Lab Kelistrikan"]].map(([g, gl]) => `<h3>${gl}</h3>` + BADGES.filter(b => (b[5] || "") === g).map(b => `<div class="card" style="display:flex;gap:12px;align-items:center;${got.has(b[0]) ? "" : "opacity:.5"}"><div style="font-size:32px;${got.has(b[0]) ? "" : "filter:grayscale(1)"}">${b[1]}</div><div><b>${esc(b[2])}</b><div class="small">${esc(b[3])}</div></div><div style="margin-left:auto">${got.has(b[0]) ? "✅" : "🔒"}</div></div>`).join("")).join("")}
     <h2>Gelar montir</h2><div class="card small">${GELAR.map(([l, n]) => `Level ${l}+ · <b>${esc(n)}</b>`).join("<br>")}</div>`;
 }
 A.sfxtoggle = () => { sfxSet(!sfxOn()); if (sfxOn()) sfx("ok"); render(); };
