@@ -204,7 +204,7 @@ const SRC = {
   taskSubs: () => isTeacher ? collection(db, "taskSubs") : ownQ("taskSubs"),
   simResults: () => isTeacher ? collection(db, "simResults") : ownQ("simResults"),
   attendance: () => ownQ("attendance"),
-  labResults: () => isTeacher ? collection(db, "labResults") : ownQ("labResults"), grades: () => collection(db, "grades"), nilaiPub: () => collection(db, "nilaiPub"), remedReq: () => isTeacher ? collection(db, "remedReq") : ownQ("remedReq")
+  labResults: () => isTeacher ? collection(db, "labResults") : ownQ("labResults"), simKel: () => isTeacher ? collection(db, "simKel") : ownQ("simKel"), grades: () => collection(db, "grades"), nilaiPub: () => collection(db, "nilaiPub"), remedReq: () => isTeacher ? collection(db, "remedReq") : ownQ("remedReq")
 };
 const load = async (n, force) => {
   if (n === "simPrak" && !isTeacher) { if (force || !cache[n]) { try { const d = await getDoc(doc(db, "simPrak", me.uid)); cache[n] = d.exists() ? [{id: d.id, ...d.data()}] : []; } catch (e) { cache[n] = []; } } return cache[n]; }
@@ -429,13 +429,13 @@ onAuthStateChanged(auth, async user => {
 const sNav = () => `<div class="nav">${[["home", "🏠", "Beranda"], ["soal", "📝", "Soal"], ["tugas", "📚", "Tugas"], ["absen", "📍", "Absen"], ["profil", "👤", "Profil"]]
   .map(([k, i, l]) => `<button data-act="go" data-p="${k}" class="${S.page === k ? "on" : ""}"><span>${i}</span>${l}</button>`).join("")}</div>`;
 const backBtn = () => `<button class="alt" data-act="go" data-p="home" style="margin-bottom:10px">← Beranda</button>`;
-A.go = el => { if (el.dataset.p === "lab") { S.lab = null; S.ts = null; S.kq = null; } if (S.exam && S.exam.phase === "run" && el.dataset.p !== "simulasi" && el.dataset.p !== "ujian") return toast("Selesaikan ujian dulu"); S.page = el.dataset.p; window.scrollTo(0, 0); render(); };
+A.go = el => { if (S.sk && S.sk.part !== "done" && el.dataset.p !== "simkel") return toast("Selesaikan simulasi dulu"); if (S.sk && S.sk.part === "done") S.sk = null; if (el.dataset.p === "lab") { S.lab = null; S.ts = null; S.kq = null; } if (S.exam && S.exam.phase === "run" && el.dataset.p !== "simulasi" && el.dataset.p !== "ujian") return toast("Selesaikan ujian dulu"); S.page = el.dataset.p; window.scrollTo(0, 0); render(); };
 
 async function studentRender() {
   loading("TSM27");
   const prof = await ensureProfile();
   if (!prof.nis || !prof.kelas) S.page = "profil";
-  const pages = {home: pHome, soal: pSoal, simulasi: pSim, simprak: pSimPrak, ujian: pExam, prakpack: pPackPrak, praktek: pPraktek, tugas: pTugas, logbook: pLogbook, izin: pIzin, lab: pLab, lencana: pLencana, remed: pRemed, nilaiujian: pNilaiUjian, grafik: pGrafik, absen: pAbsen, jadwal: pJadwal, kompetensi: pKomp, profil: pProfil, kartu: pKartu};
+  const pages = {home: pHome, soal: pSoal, simulasi: pSim, simprak: pSimPrak, ujian: pExam, prakpack: pPackPrak, praktek: pPraktek, tugas: pTugas, logbook: pLogbook, izin: pIzin, lab: pLab, simkel: pSimKel, lencana: pLencana, remed: pRemed, nilaiujian: pNilaiUjian, grafik: pGrafik, absen: pAbsen, jadwal: pJadwal, kompetensi: pKomp, profil: pProfil, kartu: pKartu};
   const html = await (pages[S.page] || pHome)(prof);
   shell(esc((prof.name || me.displayName || "Murid").split(" ")[0]), html, sNav());
 }
@@ -1144,7 +1144,7 @@ function labBox() {
     + `<div class="card" style="margin:8px 0;text-align:center">${L.status(s).map(([n, t, on]) => `<div><b style="font-size:15px">${esc(n)}: <span style="color:${on ? "#16a34a" : "#6b7280"}">${t}</span></b></div>`).join("")}${s.short ? '<div style="color:#dc2626;font-weight:700">⚠ KORSLET! Arus berlebih, sekring bisa putus.</div>' : ""}
       <div style="display:flex;gap:8px;justify-content:center;margin-top:8px;flex-wrap:wrap">${L.switches.map(([k, n, onL, offL]) => `<button class="${st.sw[k] ? "" : "alt"}" data-act="labsw" data-k="${k}">${n}: ${st.sw[k] ? onL : offL}</button>`).join("")}${L.removables.map(([k, n]) => `<button class="${st.rm[k] ? "danger" : "alt"}" data-act="labrm" data-k="${k}">${st.rm[k] ? "Pasang " : "Lepas "}${n}</button>`).join("")}</div></div>`
     + `<div class="card"><h3 style="margin:0 0 6px">Kabel terpasang (${st.wires.length})</h3>${st.wires.map(([a, b], i) => `<div class="item"><span class="small">${esc(labName(a))} ↔ ${esc(labName(b))}</span><button class="alt" data-act="labdw" data-i="${i}" style="padding:4px 10px">✕</button></div>`).join("") || '<span class="small">Belum ada kabel. Ketuk dua titik untuk menyambung.</span>'}
-      <div class="row2" style="margin-top:10px"><button class="alt" data-act="labclr">Hapus semua kabel</button><button data-act="labcheck">Periksa & simpan nilai</button></div></div>`
+      <div class="row2" style="margin-top:10px"><button class="alt" data-act="labclr">Hapus semua kabel</button><button data-act="labcheck">${S.sk ? "Kumpulkan rangkaian" : "Periksa & simpan nilai"}</button></div></div>`
     + (res ? `<div class="card" style="border-left:5px solid ${res.score >= BATAS ? "#16a34a" : "#dc2626"}"><div class="item" style="border:0;padding:0"><b>Hasil pemeriksaan</b><b style="font-size:24px;color:${res.score >= BATAS ? "#16a34a" : "#dc2626"}">${res.score}</b></div>
       ${res.rows.map(r => `<div style="margin:6px 0">${r.ok ? "✅" : "❌"} ${esc(r.t)}${r.ok ? "" : `<div class="small" style="margin-left:22px">${esc(r.hint)}</div>`}</div>`).join("")}<p class="small">${res.saved}</p></div>` : "");
 }
@@ -1297,7 +1297,7 @@ async function pLab() {
   if (S.ts) return tsView();
   if (S.kq) return kqView();
   const best = sys => ds.labResults.find(x => x.sys === sys), badge = r => r ? `<b style="color:${r.score >= BATAS ? "#16a34a" : "#dc2626"}">${r.score}</b>` : '<span class="small">belum dicoba</span>';
-  return backBtn() + `<h2>Lab Kelistrikan</h2><p class="small">Latihan kelistrikan sepeda motor. Nilai terbaikmu tersimpan dan ikut dihitung ke keterampilan kelistrikan serta XP praktek. Boleh mengulang sebanyak yang kamu mau.</p>
+  return backBtn() + `<div class="card" style="border-left:5px solid #7c3aed"><b>🛠 Simulasi Praktek Kelistrikan</b><p class="small">Mode ujian: merangkai, cari gangguan, dan soal komponen. Waktu ${SK_MIN} menit, ${SK_MAX} kesempatan.</p><button data-act="go" data-p="simkel">Buka</button></div><h2>Lab Kelistrikan</h2><p class="small">Latihan kelistrikan sepeda motor. Nilai terbaikmu tersimpan dan ikut dihitung ke keterampilan kelistrikan serta XP praktek. Boleh mengulang sebanyak yang kamu mau.</p>
     <h3>1. Merangkai kabel</h3>${Object.entries(LAB).map(([k, L]) => { const r = best(k); return `<div class="card"><div class="item" style="border:0;padding:0"><b>${esc(L.title)}</b>${badge(r)}</div><p class="small">${esc(L.intro)}</p><button data-act="labopen" data-s="${k}">${r ? "Coba lagi (" + r.attempts + "x)" : "Mulai"}</button></div>`; }).join("")}
     <h3>2. Cari gangguan</h3><p class="small">Ukur titik-titik yang perlu, lalu tentukan kerusakannya.</p>${LAB_TS.map(t => { const r = best("ts_" + t.id); return `<div class="card"><div class="item" style="border:0;padding:0"><div><b>${esc(t.title)}</b><div class="small">${esc(t.sys)}</div></div>${badge(r)}</div><button data-act="tsopen" data-id="${t.id}" style="margin-top:6px">${r ? "Ulangi" : "Mulai"}</button></div>`; }).join("")}
     <h3>3. Kuis komponen</h3><div class="card"><div class="item" style="border:0;padding:0"><b>Kenali Komponen</b>${badge(best("kq_1"))}</div><p class="small">Kenali simbol, nama, dan fungsi komponen kelistrikan.</p><button data-act="kqopen">${best("kq_1") ? "Coba lagi (" + best("kq_1").attempts + "x)" : "Mulai"}</button></div>`;
@@ -1316,6 +1316,7 @@ A.labdw = el => { S.lab.wires.splice(+el.dataset.i, 1); S.lab.res = null; labRed
 A.labclr = () => { S.lab.wires = []; S.lab.sel = null; S.lab.res = null; labRedraw(); };
 A.labcheck = async () => {
   const st = S.lab, L = LAB[st.sys]; if (!st.wires.length) return alert("Pasang kabel dulu.");
+  if (S.sk && !confirm("Kumpulkan rangkaian ini? Tidak bisa diubah.")) return;
   const base = L.base ? L.base.fn(labSim(st.sys, st.wires, L.base.sw, {})) : true, per = Math.round(100 / L.checks.length);
   const rows = L.checks.map(c => {
     if (c.neg && st.wires.length < L.minWires) return {t: c.t, ok: false, hint: "Rangkaian belum lengkap, jadi pemeriksaan ini belum bisa dinilai."};
@@ -1323,6 +1324,7 @@ A.labcheck = async () => {
     return {t: c.t, hint: c.hint, ok: c.cases.every(k => k.fn(labSim(st.sys, st.wires, k.sw || {}, k.rm || {})))};
   });
   const final = rows.every(r => r.ok) ? 100 : rows.filter(r => r.ok).length * per;
+  if (S.sk) return skAfterA(final);
   sfx(final >= BATAS ? "ok" : "bad"); const saved = await labSave(st.sys, final); st.res = {score: final, rows, saved}; labRedraw();
 };
 A.tsopen = el => { S.ts = {id: el.dataset.id, t: tsMake(el.dataset.id), seen: [], wrong: 0, done: false, msg: ""}; render(); };
@@ -1456,6 +1458,102 @@ async function pLencana() {
 }
 A.sfxtoggle = () => { sfxSet(!sfxOn()); if (sfxOn()) sfx("ok"); render(); };
 
+/* =================== SIMULASI PRAKTEK KELISTRIKAN (mode ujian: 3 bagian, 25 menit, 3 percobaan) ===================
+   Bagian A: merangkai satu sistem (acak). Bagian B: cari gangguan (acak). Bagian C: 5 soal komponen. Tanpa petunjuk.
+   Hanya untuk tampilan dan latihan: TIDAK masuk nilai akhir dan tidak masuk hitungan keterampilan (K). */
+const SK_MIN = 25, SK_MAX = 3, SK_W = [40, 35, 25];
+const SK_SYS = ["penerangan", "pengisian", "starter", "pengapian", "sein", "relay_umum"].filter(k => LAB[k]);
+let skTimer = null;
+const skStop = () => { if (skTimer) { clearInterval(skTimer); skTimer = null; } };
+const skLeft = () => Math.max(0, SK_MIN * 60 - Math.floor((Date.now() - S.sk.t0) / 1000));
+const skFmt = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+const skTick = () => { skStop(); skTimer = setInterval(() => { if (!S.sk || S.sk.part === "done") return skStop(); const l = skLeft(), e = document.getElementById("skt"); if (e) e.textContent = skFmt(l); if (l <= 0) { skStop(); skEnd(true); } }, 1000); };
+const skBest = rows => rows.filter(r => r.status === "selesai").reduce((m, r) => Math.max(m, r.score || 0), 0);
+const skHead = () => `<div class="card" style="display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5"><div><b>Simulasi Praktek Kelistrikan</b><div class="small">Percobaan ${S.sk.n} dari ${SK_MAX} · Bagian ${{a: 1, b: 2, c: 3}[S.sk.part]} dari 3</div></div><div style="font-size:26px;font-weight:800" id="skt">${skFmt(skLeft())}</div></div>`;
+async function pSimKel() {
+  if (S.sk && S.sk.part === "done") return skDone();
+  if (S.sk) return skRun();
+  delete cache["set:simkel"];
+  const open = !!((await getSet("simkel")) || {}).open;
+  let rows = (await loadAll("simKel")).simKel;
+  const lost = rows.filter(r => r.status === "berjalan"); // sesi terputus (aplikasi ditutup/di-refresh): percobaan hangus
+  for (const r of lost) await updateDoc(doc(db, "simKel", r.id), {status: "selesai", score: 0, pa: 0, pb: 0, pc: 0, secs: 0, putus: true});
+  if (lost.length) { inval("simKel"); rows = (await loadAll("simKel")).simKel; }
+  rows = [...rows].sort((a, b) => a.n - b.n);
+  const best = skBest(rows), left = SK_MAX - rows.length;
+  return backBtn() + `<h2>Simulasi Praktek Kelistrikan</h2>
+    <div class="card"><p class="small">Mode ujian. Dikerjakan langsung di aplikasi, terdiri dari 3 bagian berurutan:</p>
+      <p class="small"><b>A. Merangkai kabel</b> satu sistem yang dipilih acak (bobot ${SK_W[0]}%)<br><b>B. Cari gangguan</b> pada satu kasus acak (bobot ${SK_W[1]}%)<br><b>C. 5 soal komponen</b> (bobot ${SK_W[2]}%)</p>
+      <p class="small">Waktu <b>${SK_MIN} menit</b> untuk semua bagian. Kesempatan <b>${SK_MAX} kali</b>, nilai terbaik yang dipakai. Tanpa petunjuk dan tanpa pembahasan. <b>Jangan menutup atau me-refresh aplikasi</b> selama mengerjakan, karena percobaan itu hangus dan nilainya 0.</p>
+      <p class="small">Hasil ini untuk latihan dan tampil di grafik perkembangan. Tidak masuk nilai akhir.</p></div>
+    ${open ? "" : '<div class="card warn"><b>Simulasi belum dibuka guru.</b></div>'}
+    <div class="card"><h3 style="margin:0 0 6px">Riwayat${rows.length ? " · terbaik " + best : ""}</h3>${rows.map(r => `<div class="item"><span>Percobaan ${r.n}${r.putus ? ' <span class="small">(terputus)</span>' : ` <span class="small">· A ${r.pa} · B ${r.pb} · C ${r.pc} · ${Math.max(1, Math.round((r.secs || 0) / 60))} menit</span>`}</span><b style="color:${r.score >= BATAS ? "#16a34a" : "#dc2626"}">${r.score}</b></div>`).join("") || '<span class="small">Belum ada percobaan.</span>'}
+      <p class="small">Sisa kesempatan: <b>${left}</b></p>
+      ${open && left > 0 ? `<button data-act="skstart" style="width:100%">Mulai simulasi (percobaan ${rows.length + 1})</button>` : ""}</div>`;
+}
+A.skstart = async () => {
+  delete cache["set:simkel"]; if (!((await getSet("simkel")) || {}).open) return alert("Simulasi belum dibuka guru.");
+  const rows = (await loadAll("simKel")).simKel, n = [1, 2, 3].find(i => !rows.some(r => r.n === i));
+  if (!n) return alert("Kesempatanmu sudah habis.");
+  if (!confirm("Mulai percobaan " + n + "? Waktu " + SK_MIN + " menit langsung berjalan. Jangan menutup atau me-refresh aplikasi.")) return;
+  await setDoc(doc(db, "simKel", me.uid + "_" + n), {uid: me.uid, n, status: "berjalan", startedAt: serverTimestamp()});
+  inval("simKel");
+  const sys = shuffle(SK_SYS)[0];
+  S.sk = {n, id: me.uid + "_" + n, t0: Date.now(), part: "a", sys, a: null, b: null, c: null, busy: false};
+  S.lab = {sys, wires: [], sel: null, sw: {}, rm: {}, res: null, phase: false};
+  render().then(() => { labStart(); skTick(); });
+};
+function skRun() {
+  const sk = S.sk;
+  if (sk.part === "a") return skHead() + `<div class="card"><b>A. Rangkai: ${esc(LAB[sk.sys].title)}</b><p class="small">Sambungkan kabel agar rangkaian bekerja dengan benar. Tekan "Kumpulkan rangkaian" kalau sudah selesai. Hanya bisa dikumpulkan sekali.</p></div><div id="labbox">${labBox()}</div>`;
+  if (sk.part === "b") { const t = sk.ts.t;
+    return skHead() + `<div class="card"><b>B. Cari gangguan</b><div class="small">${esc(t.sys)}</div><p><b>Keluhan:</b> ${esc(t.complaint)}</p></div>
+      <div class="card"><h3 style="margin:0 0 6px">Titik pengukuran</h3><p class="small">Tiap pengukuran dihitung satu langkah. Jawaban hanya bisa dipilih sekali.</p>${t.pts.map(([id, label, val]) => `<div class="item"><span class="small">${esc(label)}</span>${sk.ts.seen.includes(id) ? `<b>${esc(val)}</b>` : `<button class="alt" data-act="sktspt" data-p="${id}" style="padding:4px 10px">Ukur</button>`}</div>`).join("")}<div class="small" style="margin-top:6px">Langkah terpakai: ${sk.ts.seen.length}</div></div>
+      <div class="card"><h3 style="margin:0 0 6px">Kesimpulanmu</h3>${t.opts.map(([id, text]) => `<button class="alt" data-act="sktsans" data-o="${id}" style="display:block;width:100%;text-align:left;margin-top:6px">${esc(text)}</button>`).join("")}</div>`; }
+  const q = sk.kq;
+  return skHead() + `<div class="card"><b>C. Soal komponen</b><p class="small">Pilih satu jawaban tiap soal.</p></div>` + q.qs.map((x, i) => `<div class="card"><b>${i + 1}. ${esc(x.text)}</b>${x.type === 0 ? `<div style="text-align:center;margin:6px 0">${symSvg(x.sym)}</div>` : ""}${x.opts.map((o, j) => `<button class="${q.ans[i] === j ? "" : "alt"}" data-act="skpick" data-q="${i}" data-o="${j}" style="display:block;width:100%;text-align:left;margin-top:6px">${esc(o)}</button>`).join("")}</div>`).join("") + `<button data-act="skfinish" style="width:100%">Kumpulkan simulasi</button>`;
+}
+function skAfterA(final) { // dipanggil dari A.labcheck saat mode simulasi
+  labStop(); S.sk.a = final; S.lab = null; S.sk.part = "b";
+  const id = shuffle(LAB_TS)[0].id; S.sk.ts = {id, t: tsMake(id), seen: []}; render(); window.scrollTo(0, 0);
+}
+A.sktspt = el => { const s = S.sk.ts; if (!s.seen.includes(el.dataset.p)) s.seen.push(el.dataset.p); const y = window.scrollY; render().then(() => window.scrollTo(0, y)); };
+A.sktsans = el => {
+  const s = S.sk.ts; if (!s.seen.length) return alert("Lakukan pengukuran dulu sebelum menyimpulkan.");
+  if (!confirm("Kunci jawaban ini? Tidak bisa diubah.")) return;
+  S.sk.b = el.dataset.o === s.t.ans ? 70 + tsStep(s.seen.length, s.t.par) : 0; S.sk.part = "c"; S.sk.kq = {qs: kqMake().qs.slice(0, 5), ans: []}; render(); window.scrollTo(0, 0);
+};
+A.skpick = el => { S.sk.kq.ans[+el.dataset.q] = +el.dataset.o; const y = window.scrollY; render().then(() => window.scrollTo(0, y)); };
+A.skfinish = () => skEnd(false);
+async function skEnd(auto) {
+  const sk = S.sk; if (!sk || sk.busy || sk.part === "done") return;
+  if (!auto) { const n = sk.part === "c" ? sk.kq.qs.filter((_, i) => sk.kq.ans[i] === undefined).length : 0; if (sk.part !== "c") return; if (!confirm(n ? n + " soal belum dijawab. Kumpulkan sekarang?" : "Kumpulkan simulasi?")) return; }
+  sk.busy = true; skStop(); labStop();
+  const pa = sk.a || 0, pb = sk.b || 0, pc = sk.part === "c" ? sk.kq.qs.filter((x, i) => sk.kq.ans[i] === x.a).length * 20 : 0;
+  const score = Math.round((pa * SK_W[0] + pb * SK_W[1] + pc * SK_W[2]) / 100), secs = Math.min(SK_MIN * 60, Math.floor((Date.now() - sk.t0) / 1000));
+  await updateDoc(doc(db, "simKel", sk.id), {status: "selesai", score, pa, pb, pc, secs});
+  inval("simKel"); sfx(score >= BATAS ? "ok" : "bad");
+  S.lab = null; S.sk = {...sk, part: "done", pa, pb, pc, score, auto: !!auto}; render(); window.scrollTo(0, 0);
+}
+function skDone() {
+  const sk = S.sk;
+  return `<div class="card" style="text-align:center;border:2px solid ${sk.score >= BATAS ? "#16a34a" : "#dc2626"}"><div class="small">${sk.auto ? "Waktu habis. " : ""}Percobaan ${sk.n} selesai</div><div style="font-size:52px;font-weight:800;color:${sk.score >= BATAS ? "#16a34a" : "#dc2626"}">${sk.score}</div>
+    <div class="small">A. Merangkai ${sk.pa} · B. Cari gangguan ${sk.pb} · C. Soal komponen ${sk.pc}</div></div>
+    <button data-act="skback" style="width:100%">Kembali</button>`;
+}
+A.skback = () => { S.sk = null; render(); };
+
+/* ---- tampilan guru (dipakai di tab Nilai → Lab) ---- */
+function skTeacherCard(ds, studs, open) {
+  const mine = u => (ds.simKel || []).filter(r => r.uid === u).sort((a, b) => a.n - b.n);
+  return `<div class="card"><div class="item" style="border:0;padding:0"><h2>Simulasi Praktek Kelistrikan</h2><button class="${open ? "red" : "green"}" data-act="skopen">${open ? "Tutup" : "Buka untuk murid"}</button></div>
+    <p class="small">Mode ujian: 3 bagian, ${SK_MIN} menit, ${SK_MAX} kesempatan per murid. Status sekarang: <b>${open ? "TERBUKA" : "TERTUTUP"}</b>. Hanya untuk tampilan dan latihan: tidak masuk nilai akhir dan tidak masuk K. Nilai dihitung di HP murid, jadi cocokkan dengan pengamatanmu. "Terputus" berarti aplikasi ditutup saat mengerjakan. Reset memberi murid kesempatan baru.</p>
+    <div style="overflow-x:auto"><table><tr><th>Nama</th><th>Terbaik</th><th>Percobaan</th><th></th></tr>${studs.map(s => { const r = mine(s.id), b = skBest(r);
+      return `<tr><td>${esc(s.name)}</td><td style="${r.length && b < BATAS ? "color:#dc2626;font-weight:700" : ""}"><b>${r.length ? b : "-"}</b></td><td class="small">${r.map(x => x.status === "berjalan" ? `${x.n}: sedang berjalan` : x.putus ? `${x.n}: terputus` : `${x.n}: ${x.score} (A${x.pa}/B${x.pb}/C${x.pc}, ${Math.max(1, Math.round((x.secs || 0) / 60))}m)`).join("<br>") || "-"}</td><td>${r.length ? `<button class="alt" data-act="skreset" data-u="${s.id}" style="padding:2px 8px">Reset</button>` : ""}</td></tr>`; }).join("")}</table></div></div>`;
+}
+A.skopen = async () => { const open = !!((await getSet("simkel")) || {}).open; await setDoc(doc(db, "settings", "simkel"), {open: !open}); delete cache["set:simkel"]; toast(open ? "Simulasi ditutup" : "Simulasi dibuka"); render(); };
+A.skreset = async el => { if (!confirm("Hapus semua percobaan simulasi kelistrikan murid ini?")) return; for (const n of [1, 2, 3]) { try { await deleteDoc(doc(db, "simKel", el.dataset.u + "_" + n)); } catch (e) {} } inval("simKel"); toast("Direset"); render(); };
+
 /* =================== GURU =================== */
 const TABS = [["home", "🏠 Beranda"], ["rekap", "📊 Rekap"], ["indikator", "📈 Indikator"], ["nilai", "🧮 Nilai"], ["absensi", "📍 Absensi"], ["soal", "📝 Soal"], ["praktek", "🎬 Praktek"], ["tugas", "📚 Tugas"], ["logbook", "📒 Logbook"], ["kompetensi", "✅ Kompetensi"], ["ujikom", "🎓 Ujikom"], ["paket", "🧪 Paket Simulasi"], ["simprak", "🛠 Sim. Praktek (awal)"], ["jadwal", "🗓 Jadwal"], ["info", "📢 Info & Backup"]];
 async function teacherRender() {
@@ -1510,7 +1608,7 @@ async function tRekap() {
 A.csvrekap = () => downloadCsv(S.csvRekap, "rekap-tsm27.csv");
 A.detail = el => { S.tab = "rekap"; S.profUid = el.dataset.u; render(); };
 async function tDetail() {
-  const ds = await loadAll("users", "questions", "submissions", "practice", "competency", "units", "taskSubs", "assignments", "simResults", "notes", "logbook", "ujikom", "simPrak", "packs", "pracScores", "grades", "labResults");
+  const ds = await loadAll("users", "questions", "submissions", "practice", "competency", "units", "taskSubs", "assignments", "simResults", "notes", "logbook", "ujikom", "simPrak", "packs", "pracScores", "grades", "labResults", "simKel");
   await teacherKeys();
   const prof = ds.users.find(u => u.id === S.profUid), att = await attOf(S.profUid); await getSet("ujikom");
   if (!prof) { S.profUid = null; return tRekap(); }
@@ -2043,7 +2141,7 @@ function progOf(uid, ds, cfg, hadir, g, gate) {
   const vq = visibleQ(ds.questions), soalRate = vq.length ? ds.submissions.filter(s => s.uid === uid && vq.some(q => q.id === s.qid)).length / vq.length * 100 : null;
   const tugasRate = ds.assignments.length ? ds.taskSubs.filter(x => x.uid === uid).length / ds.assignments.length * 100 : null;
   const series = cfg.cols.map(c => ({n: c.name, m: c.mapel || "umum", t: c.type, v: ef(c)})).filter(x => x.v != null);
-  return {nilai: r1(nMean(Ps)), aktif: r1(nMean([hadir ?? null, tugasRate, soalRate])), sikap: sik.length ? Math.round(nMean(sik)) : null, mesin: pm.mesin, listrik: pm.listrik, lab, labg: labGroups(uid, ds), det: dt, series, batas: cfg.batas};
+  return {nilai: r1(nMean(Ps)), aktif: r1(nMean([hadir ?? null, tugasRate, soalRate])), sikap: sik.length ? Math.round(nMean(sik)) : null, mesin: pm.mesin, listrik: pm.listrik, lab, labg: labGroups(uid, ds), sk: (() => { const r = (ds.simKel || []).filter(x => x.uid === uid && x.status === "selesai"); return r.length ? {best: skBest(r), n: r.length} : null; })(), det: dt, series, batas: cfg.batas};
 }
 function progHtml(p) {
   if (!p) return '<p class="small">Belum ada data.</p>';
@@ -2054,6 +2152,7 @@ function progHtml(p) {
     + ax.map(a => `<div style="margin:8px 0"><div class="item" style="border:0;padding:0"><span class="small">${esc(a[0])}</span><b style="color:${col(a[2])}">${a[1] === "Sikap" && a[2] != null ? predSikap(a[2]) : (a[2] ?? "-")}</b></div><div class="bar"><div style="width:${a[2] || 0}%;background:${col(a[2])}"></div></div></div>`).join("")
     + (p.det ? `<h3>Rincian keterampilan</h3>` + [["mesin", "PMSM"], ["listrik", "PKSM"]].map(([m, l]) => { const d = p.det[m] || {}, f = v => v == null ? "-" : v; return `<p class="small"><b>${l}</b>: Job ${f(d.job)} · Simulasi praktek ${f(d.sim)} · Video ${f(d.vid)}${m === "listrik" ? " · Lab " + f(d.lab) : ""}</p>`; }).join("") : "")
     + (p.labg ? `<h3>Lab Kelistrikan</h3><p class="small">Merangkai rangkaian <b>${p.labg.r ?? "-"}</b> · Cari gangguan <b>${p.labg.t ?? "-"}</b> · Kuis komponen <b>${p.labg.k ?? "-"}</b></p>` : "")
+    + (p.sk ? `<h3>Simulasi Praktek Kelistrikan</h3><div class="item" style="border:0;padding:0"><span class="small">Nilai terbaik (${p.sk.n} dari ${SK_MAX} percobaan). Hanya latihan, tidak masuk nilai akhir.</span><b style="color:${col(p.sk.best)}">${p.sk.best}</b></div><div class="bar"><div style="width:${p.sk.best}%;background:${col(p.sk.best)}"></div></div>` : "")
     + (weak.length ? `<p class="small">Perlu ditingkatkan (di bawah ${p.batas}): <b>${weak.map(a => esc(a[0])).join(", ")}</b>.</p>` : "")
     + (p.series.length ? `<h3>Perkembangan nilai per penilaian</h3><p class="small">Urut dari yang paling awal.</p>` + p.series.map(x => `<div style="margin:6px 0"><div class="item" style="border:0;padding:0"><span class="small">${esc(x.n)} · ${(x.t === "job" ? "Job" : "Harian") + " · " + mShort(x.m)}</span><b style="color:${col(x.v)}">${x.v}</b></div><div class="bar"><div style="width:${x.v}%;background:${col(x.v)}"></div></div></div>`).join("") : "")
     + '<p class="small">Keaktifan = rata-rata kehadiran, tugas yang dikumpulkan, dan soal harian yang dijawab.</p>';
@@ -2074,7 +2173,8 @@ function nilaiOf(uid, g, ds, cfg, hadir, m) {
   return {NH: r1(NH), K: r1(K), PTS: r1(PTS), PAS: r1(PAS), PAT: r1(PAT), P: r1(P), partial: partialP || P == null || K == null || sikap == null, sikap, hadir: hadir ?? null, rapor: r1(rapor)};
 }
 async function tNilai() {
-  const ds = await loadAll("users", "taskSubs", "simPrak", "packs", "pracScores", "grades", "remedReq", "labResults", "assignments", "practice");
+  const ds = await loadAll("users", "taskSubs", "simPrak", "packs", "pracScores", "grades", "remedReq", "labResults", "assignments", "practice", "simKel");
+  const skOpen = !!((await getSet("simkel")) || {}).open;
   const cfg = await nCfg(), studs = studentsOf(ds), gm = Object.fromEntries(ds.grades.map(g => [g.id, g]));
   const v = S.nv || "input", nvb = (k, l) => `<button data-act="nv" data-v="${k}" class="${v === k ? "" : "alt"}" style="padding:8px 10px">${l}</button>`;
   const nReq = ds.remedReq.filter(r => r.status === "menunggu").length;
@@ -2110,7 +2210,7 @@ async function tNilai() {
     <div style="overflow-x:auto"><table><tr><th>Nama</th>${Object.entries(LAB_SYS).map(([k, n]) => `<th>${esc(n)}</th>`).join("")}<th>Cari gangguan</th><th>Kuis</th><th>Rata-rata lab</th></tr>${studs.map(s => {
       const cell = k => { const r = mine(s.id).find(x => x.sys === k); return r ? `<td style="${low(r.score)}"><b>${r.score}</b> <span class="small">(${r.attempts}x)</span><br><button class="alt" data-act="labreset" data-id="${r.id}" style="padding:2px 8px">Reset</button></td>` : "<td>-</td>"; };
       const t = ts(s.id), avg = labAvg(s.id, ds);
-      return `<tr><td>${esc(s.name)}</td>${Object.keys(LAB_SYS).map(cell).join("")}<td>${t.length ? `<b>${Math.round(t.reduce((a, r) => a + +r.score, 0) / t.length)}</b> <span class="small">(${t.length}/${nTs} kasus)</span><br><button class="alt" data-act="labresetts" data-u="${s.id}" style="padding:2px 8px">Reset</button>` : "-"}</td>${cell("kq_1")}<td style="${low(avg)}"><b>${avg == null ? "-" : Math.round(avg)}</b></td></tr>`; }).join("")}</table></div></div>`;
+      return `<tr><td>${esc(s.name)}</td>${Object.keys(LAB_SYS).map(cell).join("")}<td>${t.length ? `<b>${Math.round(t.reduce((a, r) => a + +r.score, 0) / t.length)}</b> <span class="small">(${t.length}/${nTs} kasus)</span><br><button class="alt" data-act="labresetts" data-u="${s.id}" style="padding:2px 8px">Reset</button>` : "-"}</td>${cell("kq_1")}<td style="${low(avg)}"><b>${avg == null ? "-" : Math.round(avg)}</b></td></tr>`; }).join("")}</table></div></div>` + skTeacherCard(ds, studs, skOpen);
   }
   if (v === "req") return head + `<div class="card"><h2>Perlu remedial (otomatis)</h2><p class="small">Daftar ini dibuat otomatis dari nilai PTS/PAS/PAT yang masih di bawah batas ${cfg.batas} (setelah nilai remed, kalau sudah diisi). Murid tidak perlu mengajukan dulu. Hilang sendiri dari daftar begitu nilai remed membuatnya mencapai batas.</p>
     ${needRem.map(({s, items}) => `<div class="item" style="display:block"><b>${esc(s.name)}</b> ${reqBy[s.id] ? pill(reqBy[s.id]) : '<span class="small">belum mengajukan</span>'}<br>${items.map(i => `<span class="small">${i.l} ${i.k}: <b style="color:#dc2626">${i.rem != null ? i.v + " → remed " + i.rem : i.v}</b></span> <button class="alt" style="padding:2px 8px" data-act="nrgo" data-m="${i.m}">Isi remed</button>`).join("<br>")}</div>`).join("") || '<p class="small">Tidak ada murid yang perlu remedial saat ini.</p>'}</div>
@@ -2165,7 +2265,7 @@ A.nusave = async () => {
   await syncPub();
 };
 async function syncPub() {
-  const cfg = await nCfg(), ds = await loadAll("users", "grades", "taskSubs", "simPrak", "packs", "pracScores", "questions", "submissions", "assignments", "labResults", "practice"), gm = Object.fromEntries(ds.grades.map(g => [g.id, g]));
+  const cfg = await nCfg(), ds = await loadAll("users", "grades", "taskSubs", "simPrak", "packs", "pracScores", "questions", "submissions", "assignments", "labResults", "practice", "simKel"), gm = Object.fromEntries(ds.grades.map(g => [g.id, g]));
   const hm = (Object.keys(cfg.pub).some(k => cfg.pub[k] && /^akhir_/.test(k)) || cfg.pub.prog) ? await nHadirMap(studentsOf(ds).map(s => s.id)) : {};
   for (const s of studentsOf(ds)) {
     const g = gm[s.id] || {}, d = {uid: s.id, batas: cfg.batas, capRemed: cfg.capRemed !== false}; let any = false;
