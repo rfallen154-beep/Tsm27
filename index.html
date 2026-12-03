@@ -692,7 +692,7 @@ async function pGrafik() {
 /* ---- Nilai ujian yang diumumkan guru ---- */
 const nilaiSecs = d => [["mesin", "PMSM", "Pemeliharaan Mesin Sepeda Motor"], ["listrik", "PKSM", "Pemeliharaan Kelistrikan Sepeda Motor"]].map(([m, s, full]) => ({m, s, full, d: d[m] || (m === "mesin" && !d.mesin && ["pts", "pas", "pat", "akhir"].some(k => d[k] != null) ? d : null)})).filter(x => x.d && ["pts", "pas", "pat", "akhir"].some(k => x.d[k] != null));
 async function pNilaiUjian() {
-  const ds = await loadAll("nilaiPub"), cfg = await getSet("nilai") || {}, batas = cfg.batas || 78, d0 = ds.nilaiPub[0] || {}, secs = nilaiSecs(d0);
+  const ds = await loadAll("nilaiPub"), d0 = ds.nilaiPub[0] || {}, cfg = {capRemed: d0.capRemed}, batas = d0.batas || 78, secs = nilaiSecs(d0);
   let lowAny = false;
   const sec = ({s, full, d}) => {
     const items = [["pts", "PTS", "Penilaian Tengah Semester"], ["pas", "PAS", "Penilaian Akhir Semester"], ["pat", "PAT", "Penilaian Akhir Tahun"]].filter(([k]) => d[k] != null);
@@ -926,6 +926,11 @@ function labAvg(uid, ds) { // rata-rata dari tiga kelompok: merangkai, cari gang
   (ds.labResults || []).filter(r => r.uid === uid).forEach(r => g[/^ts_/.test(r.sys) ? "t" : /^kq_/.test(r.sys) ? "k" : "r"].push(+r.score));
   const m = Object.values(g).filter(a => a.length).map(a => a.reduce((x, y) => x + y, 0) / a.length);
   return m.length ? m.reduce((x, y) => x + y, 0) / m.length : null;
+}
+function labGroups(uid, ds) { // rata-rata per kelompok: r = merangkai, t = cari gangguan, k = kuis
+  const g = {r: [], t: [], k: []};
+  (ds.labResults || []).filter(r => r.uid === uid).forEach(r => g[/^ts_/.test(r.sys) ? "t" : /^kq_/.test(r.sys) ? "k" : "r"].push(+r.score));
+  return Object.fromEntries(Object.entries(g).map(([k, a]) => [k, a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length * 10) / 10 : null]));
 }
 const c_ = (id, name, x, y, w, h, side, terms, extra = {}) => ({id, name, x, y, w, h, side, terms, ...extra});
 const SW = (k, n, on = "ON", off = "OFF") => [k, n, on, off];
@@ -2026,26 +2031,29 @@ function parts(uid, g, ds, cfg, m, gate) {
   const prk = cfg.incPrak ? [(!gate || (sp && sp.published === true)) ? spAvg(sp) : null, ...ds.pracScores.filter(r => r.uid === uid && (!gate || r.published === true)).map(r => { const p = ds.packs.find(x => x.id === r.packId); return p && inMapel(p.mapel, m) ? spAvg(r, jobsOf(p)) : null; })] : [];
   const vid = nMean((ds.practice || []).filter(r => r.uid === uid && r.score != null && inMapel(r.mapel, m)).map(r => +r.score));
   const labs = cfg.incLab && m === "listrik" ? labAvg(uid, ds) : null;
-  return {NH, K: nMean([...jobs, ...prk, vid, labs])};
+  const sim = nMean(prk);
+  return {NH, K: nMean([...jobs, ...prk, vid, labs]), Kx: nMean([...jobs, ...prk, vid]), lab: labs, det: {job: r1(nMean(jobs)), sim: r1(sim), vid: r1(vid), ...(m === "listrik" ? {lab: r1(labs)} : {})}};
 }
 /* Grafik perkembangan: nilai, keaktifan, sikap, keterampilan per mata pelajaran. gate=true -> hanya komponen yang sudah diumumkan (untuk murid) */
 function progOf(uid, ds, cfg, hadir, g, gate) {
   g = g || {}; const sc = g.scores || {}, rm = g.rem || {};
-  const ef = c => nEff(sc[c.id] ?? null, rm[c.id] ?? null, cfg), pm = {}, Ps = [], sik = [];
+  const ef = c => nEff(sc[c.id] ?? null, rm[c.id] ?? null, cfg), pm = {}, dt = {}, Ps = [], sik = []; let lab = null;
   MAPS.forEach(([m]) => { const e = exOf(g, m), x = k => (gate && !isPub(cfg, k, m)) ? null : nEff(e[k] ?? null, e[k + "Rem"] ?? null, cfg), pt = parts(uid, g, ds, cfg, m, gate);
-    pm[m] = r1(pt.K); Ps.push(nWmean([[pt.NH, cfg.w.harian], [x("pts"), cfg.w.pts], [x("pas"), cfg.w.pas], [x("pat"), cfg.w.pat]])); if (e.sikap != null) sik.push(e.sikap); });
+    pm[m] = r1(pt.Kx); dt[m] = pt.det; if (m === "listrik") lab = r1(pt.lab); Ps.push(nWmean([[pt.NH, cfg.w.harian], [x("pts"), cfg.w.pts], [x("pas"), cfg.w.pas], [x("pat"), cfg.w.pat]])); if (e.sikap != null) sik.push(e.sikap); });
   const vq = visibleQ(ds.questions), soalRate = vq.length ? ds.submissions.filter(s => s.uid === uid && vq.some(q => q.id === s.qid)).length / vq.length * 100 : null;
   const tugasRate = ds.assignments.length ? ds.taskSubs.filter(x => x.uid === uid).length / ds.assignments.length * 100 : null;
   const series = cfg.cols.map(c => ({n: c.name, m: c.mapel || "umum", t: c.type, v: ef(c)})).filter(x => x.v != null);
-  return {nilai: r1(nMean(Ps)), aktif: r1(nMean([hadir ?? null, tugasRate, soalRate])), sikap: sik.length ? Math.round(nMean(sik)) : null, mesin: pm.mesin, listrik: pm.listrik, series, batas: cfg.batas};
+  return {nilai: r1(nMean(Ps)), aktif: r1(nMean([hadir ?? null, tugasRate, soalRate])), sikap: sik.length ? Math.round(nMean(sik)) : null, mesin: pm.mesin, listrik: pm.listrik, lab, labg: labGroups(uid, ds), det: dt, series, batas: cfg.batas};
 }
 function progHtml(p) {
   if (!p) return '<p class="small">Belum ada data.</p>';
-  const ax = [["Nilai pengetahuan", "Nilai", p.nilai], ["Keaktifan", "Aktif", p.aktif], ["Sikap", "Sikap", p.sikap], [MAPEL.mesin, "Mesin", p.mesin], [MAPEL.listrik, "Listrik", p.listrik]];
+  const ax = [["Nilai pengetahuan", "Nilai", p.nilai], ["Keaktifan", "Aktif", p.aktif], ["Sikap", "Sikap", p.sikap], [MAPEL.mesin, "Mesin", p.mesin], [MAPEL.listrik + " (tanpa Lab)", "Listrik", p.listrik], ...(p.lab !== undefined ? [["Lab Kelistrikan (simulasi panel)", "Lab", p.lab]] : [])];
   const col = v => v == null ? "#9ca3af" : v < p.batas ? "#dc2626" : "#16a34a";
   const weak = ax.filter(a => a[3] != null && a[3] < p.batas);
   return radarSvg(ax.map(a => ({l: a[1], v: a[2] == null ? null : Math.round(a[2])})))
     + ax.map(a => `<div style="margin:8px 0"><div class="item" style="border:0;padding:0"><span class="small">${esc(a[0])}</span><b style="color:${col(a[2])}">${a[1] === "Sikap" && a[2] != null ? predSikap(a[2]) : (a[2] ?? "-")}</b></div><div class="bar"><div style="width:${a[2] || 0}%;background:${col(a[2])}"></div></div></div>`).join("")
+    + (p.det ? `<h3>Rincian keterampilan</h3>` + [["mesin", "PMSM"], ["listrik", "PKSM"]].map(([m, l]) => { const d = p.det[m] || {}, f = v => v == null ? "-" : v; return `<p class="small"><b>${l}</b>: Job ${f(d.job)} · Simulasi praktek ${f(d.sim)} · Video ${f(d.vid)}${m === "listrik" ? " · Lab " + f(d.lab) : ""}</p>`; }).join("") : "")
+    + (p.labg ? `<h3>Lab Kelistrikan</h3><p class="small">Merangkai rangkaian <b>${p.labg.r ?? "-"}</b> · Cari gangguan <b>${p.labg.t ?? "-"}</b> · Kuis komponen <b>${p.labg.k ?? "-"}</b></p>` : "")
     + (weak.length ? `<p class="small">Perlu ditingkatkan (di bawah ${p.batas}): <b>${weak.map(a => esc(a[0])).join(", ")}</b>.</p>` : "")
     + (p.series.length ? `<h3>Perkembangan nilai per penilaian</h3><p class="small">Urut dari yang paling awal.</p>` + p.series.map(x => `<div style="margin:6px 0"><div class="item" style="border:0;padding:0"><span class="small">${esc(x.n)} · ${(x.t === "job" ? "Job" : "Harian") + " · " + mShort(x.m)}</span><b style="color:${col(x.v)}">${x.v}</b></div><div class="bar"><div style="width:${x.v}%;background:${col(x.v)}"></div></div></div>`).join("") : "")
     + '<p class="small">Keaktifan = rata-rata kehadiran, tugas yang dikumpulkan, dan soal harian yang dijawab.</p>';
@@ -2070,8 +2078,11 @@ async function tNilai() {
   const cfg = await nCfg(), studs = studentsOf(ds), gm = Object.fromEntries(ds.grades.map(g => [g.id, g]));
   const v = S.nv || "input", nvb = (k, l) => `<button data-act="nv" data-v="${k}" class="${v === k ? "" : "alt"}" style="padding:8px 10px">${l}</button>`;
   const nReq = ds.remedReq.filter(r => r.status === "menunggu").length;
+  /* Otomatis: murid yang nilai ujiannya (setelah remed, kalau ada) masih di bawah batas */
+  const needRem = studs.map(s => ({s, items: MAPS.flatMap(([m, l]) => { const e = exOf(gm[s.id] || {}, m); return ["pts", "pas", "pat"].map(k => { const v = e[k] ?? null, eff = nEff(v, e[k + "Rem"] ?? null, cfg); return eff != null && eff < cfg.batas ? {m, l, k: k.toUpperCase(), v, rem: e[k + "Rem"] ?? null, eff} : null; }).filter(Boolean); })})).filter(x => x.items.length);
+  const reqBy = Object.fromEntries(ds.remedReq.map(r => [r.uid, r.status]));
   const head = `<div class="card"><h2>Nilai rapor</h2><p class="small">Hanya terlihat olehmu. Format rapor sekolah tetap kamu isi sendiri, tab ini menghitung angka P, K, Sikap dan nilai akhirnya.</p>
-    <div style="display:flex;gap:6px;flex-wrap:wrap">${nvb("input", "Harian & Job")}${nvb("uji", "Ujian & Sikap")}${nvb("lab", "Lab")}${nvb("req", "Remedial" + (nReq ? " (" + nReq + ")" : ""))}${nvb("akhir", "Nilai akhir")}</div></div>`;
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${nvb("input", "Harian & Job")}${nvb("uji", "Ujian & Sikap")}${nvb("lab", "Lab")}${nvb("req", "Remedial" + (needRem.length ? " (" + needRem.length + ")" : ""))}${nvb("akhir", "Nilai akhir")}</div></div>`;
   const nm = S.nm || "mesin", mtabs = `<div style="display:flex;gap:6px;margin-bottom:8px">${MAPS.map(([k, l]) => `<button data-act="nm" data-m="${k}" class="${nm === k ? "" : "alt"}" style="padding:8px 14px">${l}</button>`).join("")}</div>`;
   const inp = (id, val) => `<input id="${id}" type="number" inputmode="decimal" min="0" max="100" value="${val ?? ""}" style="width:72px;margin:0;padding:6px">`;
   const low = x => x != null && x < cfg.batas ? "color:#dc2626;font-weight:700" : "";
@@ -2101,7 +2112,9 @@ async function tNilai() {
       const t = ts(s.id), avg = labAvg(s.id, ds);
       return `<tr><td>${esc(s.name)}</td>${Object.keys(LAB_SYS).map(cell).join("")}<td>${t.length ? `<b>${Math.round(t.reduce((a, r) => a + +r.score, 0) / t.length)}</b> <span class="small">(${t.length}/${nTs} kasus)</span><br><button class="alt" data-act="labresetts" data-u="${s.id}" style="padding:2px 8px">Reset</button>` : "-"}</td>${cell("kq_1")}<td style="${low(avg)}"><b>${avg == null ? "-" : Math.round(avg)}</b></td></tr>`; }).join("")}</table></div></div>`;
   }
-  if (v === "req") return head + `<h2>Pengajuan remedial murid</h2>${[...ds.remedReq].sort((a, b) => tsOf(b.at) - tsOf(a.at)).map(r => `<div class="card"><div class="item" style="border:0;padding:0"><b>${esc(r.name || "")}</b>${pill(r.status)}</div><div>${esc(r.subject)}</div><p class="small">${esc(r.reason || "")}</p>
+  if (v === "req") return head + `<div class="card"><h2>Perlu remedial (otomatis)</h2><p class="small">Daftar ini dibuat otomatis dari nilai PTS/PAS/PAT yang masih di bawah batas ${cfg.batas} (setelah nilai remed, kalau sudah diisi). Murid tidak perlu mengajukan dulu. Hilang sendiri dari daftar begitu nilai remed membuatnya mencapai batas.</p>
+    ${needRem.map(({s, items}) => `<div class="item" style="display:block"><b>${esc(s.name)}</b> ${reqBy[s.id] ? pill(reqBy[s.id]) : '<span class="small">belum mengajukan</span>'}<br>${items.map(i => `<span class="small">${i.l} ${i.k}: <b style="color:#dc2626">${i.rem != null ? i.v + " → remed " + i.rem : i.v}</b></span> <button class="alt" style="padding:2px 8px" data-act="nrgo" data-m="${i.m}">Isi remed</button>`).join("<br>")}</div>`).join("") || '<p class="small">Tidak ada murid yang perlu remedial saat ini.</p>'}</div>
+    <h2>Pengajuan remedial murid${nReq ? " (" + nReq + " menunggu)" : ""}</h2>${[...ds.remedReq].sort((a, b) => tsOf(b.at) - tsOf(a.at)).map(r => `<div class="card"><div class="item" style="border:0;padding:0"><b>${esc(r.name || "")}</b>${pill(r.status)}</div><div>${esc(r.subject)}</div><p class="small">${esc(r.reason || "")}</p>
       <div class="row2"><input id="rq_${r.id}" placeholder="Balasan (opsional)" value="${esc(r.reply || "")}"><span></span></div><div class="row2" style="margin-top:6px"><button data-act="nrq" data-id="${r.id}" data-s="disetujui">Setujui</button><button class="alt" data-act="nrq" data-id="${r.id}" data-s="ditolak">Tolak</button></div></div>`).join("") || empty("Belum ada pengajuan. Murid mengajukan lewat tombol Remedial di beranda mereka.")}`;
   const hm = await nHadirMap(studs.map(s => s.id)), rows = studs.map(s => ({s, n: nilaiOf(s.id, gm[s.id], ds, cfg, hm[s.id], nm)}));
   const all = studs.map(s => ({s, a: MAPS.map(([m]) => nilaiOf(s.id, gm[s.id], ds, cfg, hm[s.id], m))}));
@@ -2118,6 +2131,7 @@ async function tNilai() {
       <button style="margin-top:8px" data-act="nwsave">Simpan bobot</button></div>`;
 }
 A.nv = el => { S.nv = el.dataset.v; render(); };
+A.nrgo = el => { S.nm = el.dataset.m; S.nv = "uji"; render(); };
 A.nm = el => { S.nm = el.dataset.m; render(); };
 A.ncmap = async () => { const cfg = await nCfg(), c = cfg.cols.find(x => x.id === S.ncol); if (!c) return; c.mapel = $i("ncmap2").value; await nSaveCfg(cfg); toast("Mapel kolom diubah"); if (cfg.pub.prog || Object.keys(cfg.pub).some(k => cfg.pub[k] && /^akhir_/.test(k))) await syncPub(); render(); };
 A.ncpick = el => { S.ncol = el.value; render(); };
@@ -2154,7 +2168,7 @@ async function syncPub() {
   const cfg = await nCfg(), ds = await loadAll("users", "grades", "taskSubs", "simPrak", "packs", "pracScores", "questions", "submissions", "assignments", "labResults", "practice"), gm = Object.fromEntries(ds.grades.map(g => [g.id, g]));
   const hm = (Object.keys(cfg.pub).some(k => cfg.pub[k] && /^akhir_/.test(k)) || cfg.pub.prog) ? await nHadirMap(studentsOf(ds).map(s => s.id)) : {};
   for (const s of studentsOf(ds)) {
-    const g = gm[s.id] || {}, d = {uid: s.id}; let any = false;
+    const g = gm[s.id] || {}, d = {uid: s.id, batas: cfg.batas, capRemed: cfg.capRemed !== false}; let any = false;
     for (const [m] of MAPS) {
       const e = exOf(g, m), o = {};
       if (isPub(cfg, "akhir", m)) { const n = nilaiOf(s.id, g, ds, cfg, hm[s.id], m); if (n.rapor != null) { o.akhir = Math.round(n.rapor); o.sikapPred = predSikap(n.sikap); } }
@@ -2182,7 +2196,7 @@ A.nwsave = async () => {
   const nv = {harian: g("nw1"), pts: g("nw2"), pas: g("nw4"), pat: g("nw3")}, wP = g("nwp"), wK = g("nwk"), wS = g("nws"), wH = g("nwh"), batas = g("nwb");
   if ([...Object.values(nv), wP, wK, wS, wH, batas].some(x => isNaN(x) || x < 0 || x > 100) || batas === 0) return alert("Semua angka harus 0-100.");
   if (wP + wK + wS + wH === 0 || nv.harian + nv.pts + nv.pas + nv.pat === 0) return alert("Jumlah bobot tidak boleh 0.");
-  Object.assign(cfg, {w: nv, wP, wK, wS, wH, batas, incTugas: $i("nwt").checked, incPrak: $i("nwr").checked, incLab: $i("nwl").checked, capRemed: $i("nwc").checked}); await nSaveCfg(cfg); if (cfg.pub.prog || Object.keys(cfg.pub).some(k => cfg.pub[k] && /^akhir_/.test(k))) await syncPub(); toast("Bobot tersimpan"); render();
+  Object.assign(cfg, {w: nv, wP, wK, wS, wH, batas, incTugas: $i("nwt").checked, incPrak: $i("nwr").checked, incLab: $i("nwl").checked, capRemed: $i("nwc").checked}); await nSaveCfg(cfg); if (Object.keys(cfg.pub).some(k => cfg.pub[k])) await syncPub(); toast("Bobot tersimpan"); render();
 };
 
 </script>
