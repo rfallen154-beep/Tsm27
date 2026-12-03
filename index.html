@@ -446,7 +446,7 @@ async function studentRender() {
   loading("TSM27");
   const prof = await ensureProfile();
   if (!prof.nis || !prof.kelas) S.page = "profil";
-  const pages = {home: pHome, soal: pSoal, simulasi: pSim, simprak: pSimPrak, ujian: pExam, prakpack: pPackPrak, praktek: pPraktek, tugas: pTugas, logbook: pLogbook, izin: pIzin, lab: pLab, simkel: pSimKel, lencana: pLencana, remed: pRemed, nilaiujian: pNilaiUjian, grafik: pGrafik, absen: pAbsen, jadwal: pJadwal, kompetensi: pKomp, profil: pProfil, kartu: pKartu};
+  const pages = {home: pHome, soal: pSoal, simulasi: pSim, simprak: pSimPrak, ujian: pExam, prakpack: pPackPrak, praktek: pPraktek, tugas: pTugas, logbook: pLogbook, izin: pIzin, lab: pLab, lguide: pPanduanLab, simkel: pSimKel, lencana: pLencana, remed: pRemed, nilaiujian: pNilaiUjian, grafik: pGrafik, absen: pAbsen, jadwal: pJadwal, kompetensi: pKomp, profil: pProfil, kartu: pKartu};
   const html = await (pages[S.page] || pHome)(prof);
   shell(esc((prof.name || me.displayName || "Murid").split(" ")[0]), html, sNav());
 }
@@ -1287,14 +1287,14 @@ function kqMake() {
 }
 function kqView() {
   const q = S.kq;
-  return `<button class="alt" data-act="labback" style="margin-bottom:10px">← Lab</button><h2>Kuis Kenali Komponen</h2><p class="small">10 soal acak. Pilih satu jawaban tiap soal, lalu tekan Periksa. Boleh mengulang dengan soal baru.</p>`
+  return `<button class="alt" data-act="labback" style="margin-bottom:10px">← Lab</button><button class="alt" data-act="lguide" data-s="kuis" style="margin:0 0 10px 6px">❓ Panduan</button><h2>Kuis Kenali Komponen</h2><p class="small">10 soal acak. Pilih satu jawaban tiap soal, lalu tekan Periksa. Boleh mengulang dengan soal baru.</p>`
     + q.qs.map((x, i) => `<div class="card"><b>${i + 1}. ${esc(x.text)}</b>${x.type === 0 ? `<div style="text-align:center;margin:6px 0">${symSvg(x.sym)}</div>` : ""}
       ${x.opts.map((o, j) => { const picked = q.ans[i] === j, ok = j === x.a; return `<button class="${q.done ? (ok ? "" : picked ? "danger" : "alt") : picked ? "" : "alt"}" data-act="kqpick" data-q="${i}" data-o="${j}" style="display:block;width:100%;text-align:left;margin-top:6px">${esc(o)}${q.done && ok ? " ✅" : q.done && picked ? " ❌" : ""}</button>`; }).join("")}</div>`).join("")
     + (q.done ? `<div class="card" style="border-left:5px solid ${q.score >= BATAS ? "#16a34a" : "#dc2626"}"><b style="font-size:22px">Nilai: ${q.score}</b><p class="small">${q.saved}</p><button data-act="kqnew">Ulangi dengan soal baru</button></div>` : `<button data-act="kqcheck" style="width:100%">Periksa jawaban</button>`);
 }
 function tsView() {
   const t = S.ts.t, st = S.ts;
-  return `<button class="alt" data-act="labback" style="margin-bottom:10px">← Lab</button><h2>${esc(t.title)}</h2><div class="card"><div class="small">${esc(t.sys)}</div><p><b>Keluhan:</b> ${esc(t.complaint)}</p></div>
+  return `<button class="alt" data-act="labback" style="margin-bottom:10px">← Lab</button><button class="alt" data-act="lguide" data-s="gangguan" style="margin:0 0 10px 6px">❓ Panduan</button><h2>${esc(t.title)}</h2><div class="card"><div class="small">${esc(t.sys)}</div><p><b>Keluhan:</b> ${esc(t.complaint)}</p></div>
     <div class="card"><h3 style="margin:0 0 6px">Titik pengukuran</h3><p class="small">Tiap pengukuran dihitung sebagai satu langkah. Makin sedikit langkah, makin tinggi nilainya.</p>
       ${t.pts.map(([id, label, val]) => `<div class="item"><span class="small">${esc(label)}</span>${st.seen.includes(id) ? `<b>${esc(val)}</b>` : `<button class="alt" data-act="tspt" data-p="${id}" style="padding:4px 10px">Ukur</button>`}</div>`).join("")}<div class="small" style="margin-top:6px">Langkah terpakai: ${st.seen.length}</div></div>
     <div class="card"><h3 style="margin:0 0 6px">Kesimpulanmu</h3>${t.opts.map(([id, text]) => `<button class="${st.done ? (id === t.ans ? "" : "alt") : "alt"}" data-act="tsans" data-o="${id}" ${st.done ? "disabled" : ""} style="display:block;width:100%;text-align:left;margin-top:6px">${esc(text)}${st.done && id === t.ans ? " ✅" : ""}</button>`).join("")}
@@ -1304,11 +1304,11 @@ function tsView() {
 /* ---------- halaman & aksi ---------- */
 async function pLab() {
   const ds = await loadAll("labResults");
-  if (S.lab) return `<button class="alt" data-act="labback" style="margin-bottom:10px">← Lab</button><h2>${esc(LAB[S.lab.sys].title)}</h2><p class="small">${esc(LAB[S.lab.sys].intro)}</p><div id="labbox">${labBox()}</div>`;
+  if (S.lab) return `<button class="alt" data-act="labback" style="margin-bottom:10px">← Lab</button><button class="alt" data-act="lguide" data-s="rangkai" style="margin:0 0 10px 6px">❓ Panduan</button><h2>${esc(LAB[S.lab.sys].title)}</h2><p class="small">${esc(LAB[S.lab.sys].intro)}</p><div id="labbox">${labBox()}</div>`;
   if (S.ts) return tsView();
   if (S.kq) return kqView();
   const best = sys => ds.labResults.find(x => x.sys === sys), badge = r => r ? `<b style="color:${r.score >= BATAS ? "#16a34a" : "#dc2626"}">${r.score}</b>` : '<span class="small">belum dicoba</span>';
-  return backBtn() + `<div class="card" style="border-left:5px solid #7c3aed"><b>🛠 Simulasi Praktek Kelistrikan</b><p class="small">Mode ujian: merangkai, cari gangguan, dan soal komponen. Waktu ${SK_MIN} menit, ${SK_MAX} kesempatan.</p><button data-act="go" data-p="simkel">Buka</button></div><h2>Lab Kelistrikan</h2><p class="small">Latihan kelistrikan sepeda motor. Nilai terbaikmu tersimpan dan ikut dihitung ke keterampilan kelistrikan serta XP praktek. Boleh mengulang sebanyak yang kamu mau.</p>
+  return backBtn() + `<div class="card" style="border-left:5px solid #0ea5e9;background:#f0f9ff"><b>📖 Panduan Lab</b><p class="small">${lgSeen() ? "Bingung cara mengerjakan? Baca panduannya: cara merangkai, kenali komponen, cari gangguan, dan simulasi." : "Baru pertama kali? Baca panduan dulu supaya tidak bingung."}</p><button data-act="lguide" data-s="peta">Buka panduan</button>${lgSeen() ? "" : ' <button class="alt" data-act="lgclose">Nanti saja</button>'}</div><div class="card" style="border-left:5px solid #7c3aed"><b>🛠 Simulasi Praktek Kelistrikan</b><p class="small">Mode ujian: merangkai, cari gangguan, dan soal komponen. Waktu ${SK_MIN} menit, ${SK_MAX} kesempatan.</p><button data-act="go" data-p="simkel">Buka</button></div><h2>Lab Kelistrikan</h2><p class="small">Latihan kelistrikan sepeda motor. Nilai terbaikmu tersimpan dan ikut dihitung ke keterampilan kelistrikan serta XP praktek. Boleh mengulang sebanyak yang kamu mau.</p>
     <h3>1. Merangkai kabel</h3>${Object.entries(LAB).map(([k, L]) => { const r = best(k); return `<div class="card"><div class="item" style="border:0;padding:0"><b>${esc(L.title)}</b>${badge(r)}</div><p class="small">${esc(L.intro)}</p><button data-act="labopen" data-s="${k}">${r ? "Coba lagi (" + r.attempts + "x)" : "Mulai"}</button></div>`; }).join("")}
     <h3>2. Cari gangguan</h3><p class="small">Ukur titik-titik yang perlu, lalu tentukan kerusakannya.</p>${LAB_TS.map(t => { const r = best("ts_" + t.id); return `<div class="card"><div class="item" style="border:0;padding:0"><div><b>${esc(t.title)}</b><div class="small">${esc(t.sys)}</div></div>${badge(r)}</div><button data-act="tsopen" data-id="${t.id}" style="margin-top:6px">${r ? "Ulangi" : "Mulai"}</button></div>`; }).join("")}
     <h3>3. Kuis komponen</h3><div class="card"><div class="item" style="border:0;padding:0"><b>Kenali Komponen</b>${badge(best("kq_1"))}</div><p class="small">Kenali simbol, nama, dan fungsi komponen kelistrikan.</p><button data-act="kqopen">${best("kq_1") ? "Coba lagi (" + best("kq_1").attempts + "x)" : "Mulai"}</button></div>`;
@@ -1567,6 +1567,67 @@ function skTeacherCard(ds, studs, open) {
 }
 A.skopen = async () => { const open = !!((await getSet("simkel")) || {}).open; await setDoc(doc(db, "settings", "simkel"), {open: !open}); delete cache["set:simkel"]; toast(open ? "Simulasi ditutup" : "Simulasi dibuka"); render(); };
 A.skreset = async el => { if (!confirm("Hapus semua percobaan simulasi kelistrikan murid ini?")) return; for (const n of [1, 2, 3]) { try { await deleteDoc(doc(db, "simKel", el.dataset.u + "_" + n)); } catch (e) {} } inval("simKel"); toast("Direset"); render(); };
+
+/* ---- Panduan Lab Kelistrikan (materi singkat sebelum murid mengerjakan Lab) ---- */
+const LG = [
+  ["peta", "🗺 Peta Lab: ada apa saja?", `<p>Lab Kelistrikan itu tempat latihan listrik motor <b>tanpa takut nyetrum atau bakar kabel</b>. Isinya empat hal:</p>
+    <p><b>1. Merangkai kabel:</b> kamu sambung kabel antar komponen sampai lampu/klakson/starter bekerja.<br><b>2. Cari gangguan:</b> ada motor "rusak" dan kamu harus cari sumber rusaknya dengan alat ukur.<br><b>3. Kuis komponen:</b> kenali simbol dan fungsi komponen.<br><b>4. Simulasi praktek:</b> ujiannya. Ketiga hal tadi digabung dalam satu sesi dengan waktu 25 menit.</p>
+    <p>Mulai dari nomor 1 sampai 3 dulu sebagai latihan, baru coba simulasi. Boleh diulang sebanyak yang kamu mau, dan <b>nilai terbaikmu yang disimpan</b>.</p>`],
+  ["rangkai", "🔌 Cara merangkai kabel (langkah demi langkah)", `<p><b>Langkah 1.</b> Di papan ada kotak-kotak komponen. Tiap komponen punya <b>titik bulat</b> bertuliskan nama kakinya (misalnya "+", "−", "masuk", "keluar").</p>
+    <p><b>Langkah 2.</b> Ketuk <b>satu titik</b>. Titiknya berubah <b>oranye</b>, artinya terpilih.</p>
+    <p><b>Langkah 3.</b> Ketuk <b>titik lain</b>. Muncul garis, itu kabelnya. Kabel yang terpasang juga tertulis di daftar "Kabel terpasang".</p>
+    <p><b>Salah pilih titik?</b> Ketuk titik yang sama sekali lagi untuk membatalkan. Salah pasang kabel? Tekan <b>✕</b> di daftar kabel, atau <b>Hapus semua kabel</b> untuk mulai dari awal.</p>
+    <p><b>Langkah 4.</b> Nyalakan <b>saklar</b> dan <b>kunci kontak</b> lewat tombol di bawah papan. Lihat hasilnya: lampu menyala atau tidak, klakson bunyi atau tidak. Ada juga tombol "Lepas sekring" atau "Lepas lampu" untuk melihat apa yang terjadi kalau komponen itu hilang.</p>
+    <p><b>Langkah 5.</b> Kalau sudah yakin, tekan <b>Periksa &amp; simpan nilai</b>. Tiap bagian yang benar ✅, yang salah ❌ disertai petunjuk apa yang kurang.</p>
+    <p><b>Aturan emas:</b> arus listrik itu harus punya <b>jalan satu lingkaran</b>: keluar dari <b>+ aki</b>, lewat komponen-komponen, masuk ke beban (lampu/klakson/motor), lalu <b>pulang lewat massa ke − aki</b>. Kalau lingkarannya putus di mana saja, lampu tidak menyala.</p>
+    <p>Kalau muncul tulisan merah <b>KORSLET</b>, artinya + langsung ketemu − tanpa lewat beban. Di motor asli itu bikin sekring putus atau kabel panas. Cari kabel yang menyambung dua sisi tanpa lampu di tengahnya.</p>`],
+  ["komponen", "🧩 Kenali komponen (kamus kecil)", `<p><b>Aki 12V:</b> sumber listrik. Ada kutub + dan −. Aki sehat sekitar 12,4 V.</p>
+    <p><b>Sekring:</b> "pengaman". Kalau arus kebesaran, dia putus duluan supaya kabel dan komponen lain selamat. Sekring putus = semua yang ada setelahnya mati.</p>
+    <p><b>Kunci kontak:</b> saklar utama. Kalau OFF, arus tidak lewat ke rangkaian.</p>
+    <p><b>Saklar / tombol:</b> penyambung dan pemutus arus yang kamu kendalikan (saklar lampu, tombol klakson, tombol starter, saklar sein).</p>
+    <p><b>Massa rangka:</b> bodi motor dipakai sebagai jalan pulang arus ke kutub − aki. Jadi tidak semua beban butuh kabel balik langsung ke aki. Cukup sambung ke massa.</p>
+    <p><b>Lampu / bohlam:</b> beban. Menyala kalau ada tegangan di kedua kakinya (+ dan massa).</p>
+    <p><b>Relay (4 kaki):</b> saklar otomatis yang digerakkan magnet kecil. Dia dipakai supaya tombol kecil bisa menyalakan beban besar.<br>• <b>85 dan 86</b> = kumparan (koil) penggerak. Kalau dialiri arus kecil, relay "klik".<br>• <b>30</b> = masuk arus besar dari aki.<br>• <b>87</b> = keluar arus besar ke beban (klakson, motor starter), baru tersambung kalau relay klik.</p>
+    <p><b>Flasher (3 kaki):</b> pengedip sein. <b>B</b> = masuk dari aki, <b>L</b> = keluar ke lampu sein, <b>E</b> = massa.</p>
+    <p><b>Spul pengisian (AC):</b> kumparan di mesin yang menghasilkan listrik bolak-balik saat mesin hidup.<br><b>Kiprok:</b> mengubah AC jadi DC dan menjaga tegangan pengisian tidak kebesaran, lalu mengisi aki.</p>
+    <p><b>Pulser:</b> pemberi sinyal posisi putaran mesin ke CDI. <b>CDI:</b> "otak" pengapian. <b>Koil:</b> menaikkan tegangan jadi sangat tinggi. <b>Busi:</b> tempat percikan api muncul.</p>
+    <p><b>Klakson:</b> beban yang berbunyi kalau diberi + dan massa. <b>Motor starter:</b> motor listrik penggerak awal mesin.</p>`],
+  ["sistem", "💡 Tips tiap rangkaian", `<p><b>Penerangan:</b> ikuti arus dari + aki → sekring → kunci kontak → saklar lampu → lampu kepala. Lampu pulang lewat massa ke − aki. Pastikan <b>kunci dan saklar ON</b> waktu mengecek.</p>
+    <p><b>Pengisian:</b> spul (AC 1 dan AC 2) masuk ke dua kaki AC kiprok. Dari kiprok, keluaran <b>B+ (DC)</b> ke aki lewat sekring. Kiprok juga perlu massa. Ingat: spul menghasilkan AC, kiprok yang mengubahnya jadi DC.</p>
+    <p><b>Starter:</b> ada dua jalur. <b>Jalur kecil:</b> aki → kunci → tombol starter → kumparan relay (86 dan 85). <b>Jalur besar:</b> aki → kaki 30 → kaki 87 → motor starter. Tombol starter tidak langsung menyambung motor.</p>
+    <p><b>Relay umum (klakson):</b> sama konsepnya dengan starter. Tombol kecil menggerakkan kumparan 85/86, lalu kaki 30 dan 87 mengalirkan arus ke klakson.</p>
+    <p><b>Pengapian:</b> daya mengalir aki → kunci → saklar engine stop → CDI (B+). Pulser memberi sinyal ke CDI. CDI mengirim pulsa ke koil, koil menaikkan tegangan ke busi. Semua perlu massa.</p>
+    <p><b>Sein dan flasher:</b> aki → sekring → kunci → flasher B. Dari flasher L ke saklar sein, lalu ke lampu kiri atau kanan. Kaki E flasher ke massa. Kalau lampu tidak berkedip, cek flasher dulu.</p>
+    <p><b>DC seri dan paralel:</b> <b>seri</b> = lampu berderet satu jalur, tegangan terbagi sehingga redup, dan satu putus semua padam. <b>Paralel</b> = lampu di jalur sendiri-sendiri, terang penuh, satu putus yang lain tetap menyala.</p>
+    <p><b>Rangkaian AC:</b> arus AC tidak punya + dan −. Spul hanya menghasilkan listrik <b>saat mesin hidup</b>, jadi nyalakan tombol "Mesin" dulu.</p>`],
+  ["gangguan", "🔎 Cara mengerjakan Cari gangguan", `<p>Bayangkan kamu montir yang menerima motor dengan keluhan. Tugasmu: cari <b>apa yang rusak</b> pakai alat ukur, bukan tebak-tebakan.</p>
+    <p><b>Langkah 1. Baca keluhan.</b> Misalnya "lampu kepala mati, lampu lain normal". Itu petunjuk daerah rusaknya.</p>
+    <p><b>Langkah 2. Ukur dari sumber menuju beban.</b> Mulai dari aki, lalu sekring, kunci, saklar, sampai ke lampu. Ketuk <b>Ukur</b> di titik yang kamu pilih, nilainya muncul.</p>
+    <p><b>Langkah 3. Cari batas "ada" dan "tidak ada".</b> Titik terakhir yang masih ada tegangan (misalnya 12 V) dan titik pertama yang nol (0 V): <b>rusaknya ada di antara keduanya</b>.</p>
+    <p><b>Langkah 4. Simpulkan</b> dengan memilih satu jawaban. Kerusakannya <b>diacak tiap kali kasus dibuka</b>, jadi jawaban dari teman atau percobaan sebelumnya tidak berlaku.</p>
+    <p><b>Cara membaca angka:</b><br>• <b>12 V</b> (mendekati tegangan aki) = ada tegangan.<br>• <b>0 V</b> = tidak ada tegangan. Ada putus di sebelum titik itu.<br>• <b>OL</b> = hambatan tak terhingga. Artinya putus (terbuka), contohnya filamen bohlam putus.<br>• <b>0 Ω</b> = tersambung dengan baik.<br>• <b>Tegangan jatuh kecil</b> (sekitar 0,1 V) = normal. <b>Besar</b> (misalnya 4 V) = ada hambatan nyasar, biasanya karena kotor, karat, atau longgar.</p>
+    <p><b>Soal skor:</b> makin sedikit pengukuran yang kamu pakai, makin besar nilainya. Jawaban salah mengurangi nilai. Tapi jangan asal tebak, lebih baik ukur beberapa titik kunci.</p>`],
+  ["kuis", "🧠 Kuis Kenali Komponen", `<p>Ada <b>10 soal acak</b>: gambar simbol atau pertanyaan tentang nama dan fungsi komponen. Pilih satu jawaban tiap soal, lalu tekan <b>Periksa jawaban</b>. Jawaban benar ditandai ✅, yang salah ❌.</p>
+    <p><b>Tips:</b> baca dulu bagian "Kenali komponen" di panduan ini. Perhatikan bentuk simbolnya, itu bahan soal. Soal diacak setiap kali, jadi coba lagi untuk soal baru.</p>`],
+  ["simulasi", "🛠 Simulasi Praktek Kelistrikan", `<p>Ini <b>ujian</b>-nya. Aturannya:<br>• Waktu <b>25 menit</b> untuk semua bagian.<br>• <b>3 kali kesempatan</b>, nilai terbaik yang dipakai.<br>• Tiga bagian berurutan: <b>A</b> merangkai (40%), <b>B</b> cari gangguan (35%), <b>C</b> 5 soal komponen (25%).<br>• <b>Tanpa petunjuk</b> dan tanpa pembahasan. Jawaban dikunci sekali kirim.<br>• <b>Jangan menutup atau me-refresh aplikasi</b> saat mengerjakan. Percobaan itu hangus, nilainya 0.</p>
+    <p><b>Atur waktu:</b> sekitar 10 menit untuk A, 8 menit untuk B, 5 menit untuk C, sisanya cadangan. Kalau buntu di satu bagian, jangan habiskan waktu. Kirim dan lanjut.</p>
+    <p><b>Persiapan terbaik:</b> latihan rangkaian dan kasus gangguan di Lab sampai lancar, lalu coba simulasi saat tenang. Nilai simulasi ini untuk latihan dan grafik, tidak masuk nilai akhir.</p>`],
+  ["faq", "🙋 Sering bikin bingung", `<p><b>Semua kabel sudah tersambung tapi lampu tidak menyala?</b> Cek: kunci kontak dan saklar sudah <b>ON</b>? Sekring terpasang? Ada jalur ke <b>massa</b>? Lingkaran arus lengkap dari + aki sampai − aki?</p>
+    <p><b>Tertulis KORSLET?</b> Ada kabel yang menyambung + langsung ke − tanpa beban. Hapus kabel itu.</p>
+    <p><b>Menyala tapi nilainya belum 100?</b> Baca bagian ❌ di hasil pemeriksaan. Ada sambungan yang kurang atau berlebih.</p>
+    <p><b>Nilainya turun waktu mengulang?</b> Tidak. Nilai terbaik yang disimpan.</p>
+    <p><b>Kok kasus cari gangguan berbeda tiap kali?</b> Disengaja. Kerusakannya diacak supaya kamu paham cara mencarinya, bukan menghafal jawaban.</p>
+    <p class="small">Catatan: Lab adalah simulasi sederhana untuk latihan. Praktek di motor asli tetap mengikuti jobsheet dan arahan guru.</p>`]
+];
+async function pPanduanLab() {
+  const open = S.lg || "peta";
+  return `<button class="alt" data-act="lgback" style="margin-bottom:10px">← Kembali</button><h2>📖 Panduan Lab Kelistrikan</h2><p class="small">Baca dulu sebelum mengerjakan. Ketuk judul untuk membuka atau menutup.</p>`
+    + LG.map(([id, title, body]) => `<details class="card" ${id === open ? "open" : ""} style="padding:12px"><summary style="font-weight:700;cursor:pointer">${title}</summary><div style="margin-top:8px;font-size:14px;line-height:1.55">${body}</div></details>`).join("");
+}
+const lgSeen = () => { try { return localStorage.getItem("lgSeen") === "1"; } catch (e) { return false; } };
+A.lguide = el => { S.lg = el.dataset.s || "peta"; S.lgFrom = S.page; labStop(); S.page = "lguide"; render().then(() => window.scrollTo(0, 0)); };
+A.lgback = () => { S.page = S.lgFrom || "lab"; try { localStorage.setItem("lgSeen", "1"); } catch (e) {} render().then(labStart); };
+A.lgclose = () => { try { localStorage.setItem("lgSeen", "1"); } catch (e) {} render(); };
 
 /* =================== GURU =================== */
 const TABS = [["home", "🏠 Beranda"], ["rekap", "📊 Rekap"], ["indikator", "📈 Indikator"], ["nilai", "🧮 Nilai"], ["absensi", "📍 Absensi"], ["soal", "📝 Soal"], ["praktek", "🎬 Praktek"], ["tugas", "📚 Tugas"], ["logbook", "📒 Logbook"], ["kompetensi", "✅ Kompetensi"], ["ujikom", "🎓 Ujikom"], ["paket", "🧪 Paket Simulasi"], ["simprak", "🛠 Sim. Praktek (awal)"], ["jadwal", "🗓 Jadwal"], ["info", "📢 Info & Backup"]];
