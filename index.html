@@ -204,7 +204,7 @@ const SRC = {
   taskSubs: () => isTeacher ? collection(db, "taskSubs") : ownQ("taskSubs"),
   simResults: () => isTeacher ? collection(db, "simResults") : ownQ("simResults"),
   attendance: () => ownQ("attendance"),
-  labResults: () => isTeacher ? collection(db, "labResults") : ownQ("labResults"), simKel: () => isTeacher ? collection(db, "simKel") : ownQ("simKel"), grades: () => collection(db, "grades"), nilaiPub: () => collection(db, "nilaiPub"), remedPkg: () => collection(db, "remedPkg"), remedTok: () => collection(db, "remedTok"), remedSub: () => isTeacher ? collection(db, "remedSub") : ownQ("remedSub"), remedReq: () => isTeacher ? collection(db, "remedReq") : ownQ("remedReq")
+  labResults: () => isTeacher ? collection(db, "labResults") : ownQ("labResults"), simKel: () => isTeacher ? collection(db, "simKel") : ownQ("simKel"), grades: () => collection(db, "grades"), nilaiPub: () => collection(db, "nilaiPub"), remedPkg: () => collection(db, "remedPkg"), plcSub: () => isTeacher ? collection(db, "plcSub") : ownQ("plcSub"), plcQuiz: () => isTeacher ? collection(db, "plcQuiz") : ownQ("plcQuiz"), plcLat: () => isTeacher ? collection(db, "plcLat") : ownQ("plcLat"), remedTok: () => collection(db, "remedTok"), remedSub: () => isTeacher ? collection(db, "remedSub") : ownQ("remedSub"), remedReq: () => isTeacher ? collection(db, "remedReq") : ownQ("remedReq")
 };
 const load = async (n, force) => {
   if (n === "simPrak" && !isTeacher) { if (force || !cache[n]) { try { const d = await getDoc(doc(db, "simPrak", me.uid)); cache[n] = d.exists() ? [{id: d.id, ...d.data()}] : []; } catch (e) { cache[n] = []; } } return cache[n]; }
@@ -437,16 +437,16 @@ onAuthStateChanged(auth, async user => {
 });
 
 /* =================== MURID =================== */
-const sNav = () => `<div class="nav">${[["home", "🏠", "Beranda"], ["soal", "📝", "Soal"], ["tugas", "📚", "Tugas"], ["absen", "📍", "Absen"], ["profil", "👤", "Profil"]]
+const sNav = () => `<div class="nav">${[["home", "🏠", "Beranda"], ["soal", "📝", "Soal"], ["tugas", "📚", "Tugas"], ["absen", "📍", "Absen"], ["plc", "🔌", "PLC"], ["profil", "👤", "Profil"]]
   .map(([k, i, l]) => `<button data-act="go" data-p="${k}" class="${S.page === k ? "on" : ""}"><span>${i}</span>${l}</button>`).join("")}</div>`;
 const backBtn = () => `<button class="alt" data-act="go" data-p="home" style="margin-bottom:10px">← Beranda</button>`;
-A.go = el => { if (S.rq && el.dataset.p !== "remed") return toast("Selesaikan kuis remedial dulu"); if (S.sk && S.sk.part !== "done" && el.dataset.p !== "simkel") return toast("Selesaikan simulasi dulu"); if (S.sk && S.sk.part === "done") S.sk = null; if (el.dataset.p === "lab") { S.lab = null; S.ts = null; S.kq = null; } if (S.exam && S.exam.phase === "run" && el.dataset.p !== "simulasi" && el.dataset.p !== "ujian") return toast("Selesaikan ujian dulu"); S.page = el.dataset.p; window.scrollTo(0, 0); render(); };
+A.go = el => { plcStop(); if (S.rq && el.dataset.p !== "remed") return toast("Selesaikan kuis remedial dulu"); if (S.sk && S.sk.part !== "done" && el.dataset.p !== "simkel") return toast("Selesaikan simulasi dulu"); if (S.sk && S.sk.part === "done") S.sk = null; if (el.dataset.p === "lab") { S.lab = null; S.ts = null; S.kq = null; } if (S.exam && S.exam.phase === "run" && el.dataset.p !== "simulasi" && el.dataset.p !== "ujian") return toast("Selesaikan ujian dulu"); S.page = el.dataset.p; window.scrollTo(0, 0); render(); };
 
 async function studentRender() {
   loading("TSM27");
   const prof = await ensureProfile();
   if (!prof.nis || !prof.kelas) S.page = "profil";
-  const pages = {home: pHome, soal: pSoal, simulasi: pSim, simprak: pSimPrak, ujian: pExam, prakpack: pPackPrak, praktek: pPraktek, tugas: pTugas, logbook: pLogbook, izin: pIzin, lab: pLab, lguide: pPanduanLab, simkel: pSimKel, lencana: pLencana, remed: pRemed, nilaiujian: pNilaiUjian, grafik: pGrafik, absen: pAbsen, jadwal: pJadwal, kompetensi: pKomp, profil: pProfil, kartu: pKartu};
+  const pages = {home: pHome, soal: pSoal, simulasi: pSim, simprak: pSimPrak, ujian: pExam, prakpack: pPackPrak, praktek: pPraktek, tugas: pTugas, logbook: pLogbook, izin: pIzin, lab: pLab, plc: pPlc, plcmat: pPlcMat, plctask: pPlcTask, plcquiz: pPlcQuiz, plcgraf: pPlcGraf, lguide: pPanduanLab, simkel: pSimKel, lencana: pLencana, remed: pRemed, nilaiujian: pNilaiUjian, grafik: pGrafik, absen: pAbsen, jadwal: pJadwal, kompetensi: pKomp, profil: pProfil, kartu: pKartu};
   const html = await (pages[S.page] || pHome)(prof);
   shell(esc((prof.name || me.displayName || "Murid").split(" ")[0]), html, sNav());
 }
@@ -484,6 +484,7 @@ async function pHome(prof) {
     ${ds.ujikom[0] ? `<div class="card" style="text-align:center;border:2px solid ${ds.ujikom[0].result === "lulus" ? "#16a34a" : "#dc2626"}"><div class="small">Hasil Uji Kompetensi</div><div style="font-size:26px;font-weight:800;color:${ds.ujikom[0].result === "lulus" ? "#16a34a" : "#dc2626"}">${ds.ujikom[0].result === "lulus" ? "🎉 KOMPETEN / LULUS" : "BELUM LULUS"}</div>${ds.ujikom[0].note ? `<div class="small">${esc(ds.ujikom[0].note)}</div>` : ""}</div>` : ""}
     ${ds.notes.length ? `<div class="card" style="border-left:5px solid #7c3aed"><h2>💬 Catatan dari guru</h2>${[...ds.notes].sort((a, b) => tsOf(b.at) - tsOf(a.at)).slice(0, 5).map(n => `<div class="item"><span>${esc(n.text)}<br><span class="small">${tsOf(n.at) ? new Date(tsOf(n.at) * 1000).toLocaleDateString("id-ID") : ""}</span></span></div>`).join("")}</div>` : ""}
     ${rmHomeCount(ds) ? `<button class="tile" data-act="go" data-p="remed" style="margin-bottom:14px;min-height:0;background:linear-gradient(135deg,#f59e0b,#ef4444)"><span class="ic">📝</span><span>Ada ${rmHomeCount(ds)} paket remedial<br><small>Ketuk untuk mengerjakan</small></span></button>` : ""}
+    <button class="tile" data-act="go" data-p="plc" style="margin-bottom:14px;min-height:0;background:linear-gradient(135deg,#0f172a,#4c1d95)"><span class="ic">🔌</span><span>PLC &amp; Ladder<br><small>Materi, simulasi, kuis, grafik</small></span></button>
     ${ds.nilaiPub[0] && nilaiSecs(ds.nilaiPub[0]).length ? `<button class="tile" data-act="go" data-p="nilaiujian" style="margin-bottom:14px;min-height:0;background:linear-gradient(135deg,#16a34a,#0d9488)"><span class="ic">📋</span><span>Nilai Ujian<br><small>Nilai dari guru</small></span></button>` : ""}
     ${ds.nilaiPub[0] && ds.nilaiPub[0].prog ? `<button class="tile" data-act="go" data-p="grafik" style="margin-bottom:14px;min-height:0;background:linear-gradient(135deg,#6366f1,#ec4899)"><span class="ic">📈</span><span>Grafik Perkembanganku<br><small>Nilai, keaktifan, sikap, keterampilan</small></span></button>` : ""}
     ${ds.simPrak[0] ? `<button class="tile" data-act="go" data-p="simprak" style="margin-bottom:14px;min-height:0;background:linear-gradient(135deg,#0ea5e9,#4f46e5)"><span class="ic">🛠</span><span>Hasil Simulasi Praktek<br><small>Rata-rata ${spAvg(ds.simPrak[0]) ?? "-"} · ketuk untuk lihat grafik</small></span></button>` : ""}
@@ -1854,12 +1855,392 @@ A.rpapply = async () => {
   render();
 };
 
+/* ===== PLC (v3.31): mesin simulasi, tugas, soal ===== */
+/*PLC_ENGINE_START*/
+const PLC_I = [0, 1, 2, 3, 4, 5, 6, 7].map(i => "I0." + i), PLC_Q = [0, 1, 2, 3, 4, 5, 6, 7].map(i => "Q0." + i), PLC_M = [0, 1, 2, 3, 4, 5, 6, 7].map(i => "M0." + i), PLC_T = ["T0", "T1", "T2", "T3"], PLC_C = ["C0", "C1"];
+const PLC_ALL = [...PLC_I, ...PLC_Q, ...PLC_M, ...PLC_T, ...PLC_C], PLC_NCOL = 6, PLC_MAXR = 10;
+/* Label alamat: mode "iec" apa adanya, mode "omron" gaya CX-Programmer (input 0.00, output 10.00, kerja W0.00, TIM/CNT 4 digit) */
+const plcLab = (a, mode, full) => { if (mode !== "omron") return a; const t = a[0], n = a.slice(t === "T" || t === "C" ? 1 : 3); if (t === "I") return "0.0" + n; if (t === "Q") return "10.0" + n; if (t === "M") return "W0.0" + n; const d = String(n).padStart(4, "0"); return t === "T" ? (full ? "TIM " : "T") + d : (full ? "CNT " : "C") + d; };
+const plcPre = (p, mode) => mode === "omron" ? "#" + String(p).padStart(4, "0") : (p / 10).toFixed(1) + " s";
+const plcBlank = () => ({mode: "iec", rungs: [{cols: Array.from({length: PLC_NCOL}, () => [null, null]), out: null}]});
+function plcClean(p) {
+  try { if (typeof p === "string") p = JSON.parse(p); } catch (e) { return null; }
+  if (!p || !Array.isArray(p.rungs)) return null;
+  const okA = a => PLC_ALL.includes(a);
+  const rungs = p.rungs.slice(0, PLC_MAXR).map(r => {
+    r = r || {};
+    const cols = Array.from({length: PLC_NCOL}, (_, i) => { const c = (r.cols || [])[i] || []; return [0, 1].map(j => { const s = c[j]; return s && (s.t === "NO" || s.t === "NC") && okA(s.a) ? {t: s.t, a: s.a} : null; }); });
+    const o = r.out; let out = null;
+    if (o && okA(o.a)) {
+      if (["OUT", "SET", "RST"].includes(o.t) && /^[QM]/.test(o.a)) out = {t: o.t, a: o.a};
+      else if (o.t === "TON" && o.a[0] === "T") out = {t: "TON", a: o.a, p: Math.max(1, Math.min(9999, Math.round(+o.p) || 10))};
+      else if (o.t === "CTU" && o.a[0] === "C") out = {t: "CTU", a: o.a, p: Math.max(1, Math.min(999, Math.round(+o.p) || 3)), r: okA(o.r) ? o.r : ""};
+    }
+    return {cols, out};
+  });
+  return {mode: p.mode === "omron" ? "omron" : "iec", rungs: rungs.length ? rungs : plcBlank().rungs};
+}
+const plcNew = task => { const b = {}; if (task && task.init) for (const k in task.init) b[k] = !!task.init[k]; return {b, acc: {}, cnt: {}, prev: {}, tr: null}; };
+/* Satu siklus scan = 100 ms. Timer dalam satuan 0,1 detik. */
+function plcScan(prog, st, trace) {
+  const bit = a => !!st.b[a], ev = s => s.t === "NC" ? !bit(s.a) : bit(s.a), tr = trace ? [] : null;
+  for (const r of prog.rungs) {
+    let cond = true; const tc = [];
+    for (const col of r.cols) {
+      const x = col[0], y = col[1], vx = x ? ev(x) : null, vy = y ? ev(y) : null;
+      tc.push([vx, vy]);
+      if (!x && !y) continue;
+      if (!(vx || vy)) cond = false;
+    }
+    if (tr) tr.push({cond, cols: tc});
+    const o = r.out; if (!o) continue;
+    if (o.t === "OUT") st.b[o.a] = cond;
+    else if (o.t === "SET") { if (cond) st.b[o.a] = true; }
+    else if (o.t === "RST") { if (cond) st.b[o.a] = false; }
+    else if (o.t === "TON") { st.acc[o.a] = cond ? (st.acc[o.a] || 0) + 100 : 0; st.b[o.a] = st.acc[o.a] >= o.p * 100; }
+    else if (o.t === "CTU") {
+      if (o.r && bit(o.r)) st.cnt[o.a] = 0; else if (cond && !st.prev[o.a]) st.cnt[o.a] = (st.cnt[o.a] || 0) + 1;
+      st.prev[o.a] = cond; st.b[o.a] = (st.cnt[o.a] || 0) >= o.p;
+    }
+  }
+  st.tr = tr;
+}
+/* Nilai = persentase pemeriksaan skenario yang lolos, dikurangi "jatah" program kosong (yang kebetulan benar karena lampu memang mati), jadi program kosong = 0 dan jawaban sempurna = 100. Deterministik, dihitung ulang di HP guru. */
+function plcRaw(prog, task) {
+  const st = plcNew(task); let end = 0; for (const e of task.ev) end = Math.max(end, e[0]); for (const c of task.ck) end = Math.max(end, c[0]);
+  let pass = 0, tot = 0; const res = [];
+  for (let t = 0; t <= end; t += 100) {
+    for (const e of task.ev) if (e[0] === t) for (const k in e[1]) st.b[k] = !!e[1][k];
+    plcScan(prog, st);
+    for (const c of task.ck) if (c[0] === t) for (const k in c[1]) { tot++; const ok = !!st.b[k] === !!c[1][k]; if (ok) pass++; res.push({t, k, want: !!c[1][k], got: !!st.b[k], ok, label: c[2] || ""}); }
+  }
+  return {pass, tot, res};
+}
+function plcGrade(prog, task) {
+  const g = plcRaw(prog, task), b = plcRaw(plcBlank(), task).pass, score = g.tot > b ? Math.max(0, Math.round((g.pass - b) / (g.tot - b) * 100)) : 0;
+  return {score, res: g.res, pass: g.pass, tot: g.tot};
+}
+const _p = (t, a, b) => [[t, {[a]: 1}], [t + (b || 300), {[a]: 0}]]; /* tekan tombol sebentar */
+const PLC_TASKS = [
+  {id: "L1", kind: "lat", title: "Lampu langsung", desc: "Saat saklar I0.0 ON, lampu Q0.0 menyala. Saat saklar OFF, lampu mati.", io: {"I0.0": "Saklar lampu", "Q0.0": "Lampu"},
+    hint: "Satu rung saja: pasang kontak NO I0.0, lalu output OUT Q0.0.",
+    ev: [[500, {"I0.0": 1}], [1500, {"I0.0": 0}]], ck: [[300, {"Q0.0": 0}, "Saklar OFF, lampu mati"], [1000, {"Q0.0": 1}, "Saklar ON, lampu menyala"], [2000, {"Q0.0": 0}, "Saklar OFF lagi, lampu mati"]]},
+  {id: "L2", kind: "lat", title: "Start-Stop motor (pengunci)", desc: "Tekan START (I0.0) motor Q0.0 menyala dan tetap menyala walau tombol dilepas. Tekan STOP (I0.1) motor mati. Jika START dan STOP ditekan bersamaan, motor harus mati (STOP menang).", io: {"I0.0": "Tombol START", "I0.1": "Tombol STOP", "Q0.0": "Motor"},
+    hint: "Rung 1: kolom 1 = kontak NO I0.0 (atas) paralel dengan kontak NO Q0.0 (bawah). Kolom 2 = kontak NC I0.1. Output OUT Q0.0. Kontak Q0.0 itulah pengunci.",
+    ev: [..._p(500, "I0.0"), ..._p(2000, "I0.1"), ..._p(3000, "I0.0"), [4500, {"I0.0": 1, "I0.1": 1}], [4800, {"I0.0": 0, "I0.1": 0}]],
+    ck: [[300, {"Q0.0": 0}, "Awal: motor mati"], [1500, {"Q0.0": 1}, "START dilepas, motor tetap hidup"], [2600, {"Q0.0": 0}, "STOP ditekan, motor mati"], [3600, {"Q0.0": 1}, "START lagi, motor hidup"], [4700, {"Q0.0": 0}, "START+STOP bersamaan, STOP menang"]]},
+  {id: "L3", kind: "lat", title: "Interlock maju-mundur", desc: "MAJU (I0.0) menyalakan Q0.0, MUNDUR (I0.1) menyalakan Q0.1, STOP (I0.2) mematikan semuanya. Kedua arah tidak boleh menyala bersamaan: kalau sedang maju, tombol MUNDUR diabaikan (dan sebaliknya).", io: {"I0.0": "Tombol MAJU", "I0.1": "Tombol MUNDUR", "I0.2": "Tombol STOP", "Q0.0": "Motor maju", "Q0.1": "Motor mundur"},
+    hint: "Buat dua rung start-stop berpengunci. Di rung maju tambahkan kontak NC Q0.1 (seri), di rung mundur tambahkan kontak NC Q0.0. Itu interlock.",
+    ev: [..._p(500, "I0.0"), ..._p(2000, "I0.1"), ..._p(3500, "I0.2"), ..._p(5000, "I0.1"), ..._p(6500, "I0.0")],
+    ck: [[1500, {"Q0.0": 1, "Q0.1": 0}, "MAJU ditekan, hanya maju hidup"], [3000, {"Q0.0": 1, "Q0.1": 0}, "MUNDUR diabaikan saat maju"], [4500, {"Q0.0": 0, "Q0.1": 0}, "STOP, semua mati"], [6000, {"Q0.0": 0, "Q0.1": 1}, "MUNDUR ditekan, hanya mundur hidup"], [7500, {"Q0.0": 0, "Q0.1": 1}, "MAJU diabaikan saat mundur"]]},
+  {id: "L4", kind: "lat", title: "Kipas radiator tunda (timer)", desc: "Sensor suhu I0.0 = 1 artinya mesin panas. Kipas Q0.0 baru menyala kalau mesin panas terus selama 5 detik. Kalau suhu turun sebelum 5 detik, hitungan mengulang dari awal. Kipas mati saat suhu normal.", io: {"I0.0": "Sensor suhu panas", "Q0.0": "Kipas radiator"},
+    hint: "Rung 1: kontak NO I0.0 lalu TON T0 dengan preset 50 (satuan 0,1 detik). Rung 2: kontak NO T0 lalu OUT Q0.0.",
+    ev: [[500, {"I0.0": 1}], [4000, {"I0.0": 0}], [6000, {"I0.0": 1}], [12000, {"I0.0": 0}]],
+    ck: [[3000, {"Q0.0": 0}, "Panas 2,5 detik, kipas belum menyala"], [4500, {"Q0.0": 0}, "Suhu turun, timer mengulang"], [10500, {"Q0.0": 0}, "Panas 4,5 detik, belum menyala"], [11500, {"Q0.0": 1}, "Panas lebih dari 5 detik, kipas menyala"], [12500, {"Q0.0": 0}, "Suhu normal, kipas mati"]]},
+  {id: "L5", kind: "lat", title: "Penghitung produk (counter)", desc: "Sensor I0.0 mendeteksi satu produk lewat. Setelah 5 produk, lampu Q0.0 menyala. Tombol RESET (I0.1) mengembalikan hitungan ke 0 dan lampu mati.", io: {"I0.0": "Sensor produk", "I0.1": "Tombol RESET", "Q0.0": "Lampu penuh"},
+    hint: "Rung 1: kontak NO I0.0 lalu CTU C0 preset 5, reset I0.1. Rung 2: kontak NO C0 lalu OUT Q0.0.",
+    ev: [..._p(500, "I0.0", 200), ..._p(1000, "I0.0", 200), ..._p(1500, "I0.0", 200), ..._p(2000, "I0.0", 200), ..._p(2500, "I0.0", 200), ..._p(3500, "I0.1")],
+    ck: [[2300, {"Q0.0": 0}, "Baru 4 produk, lampu mati"], [3000, {"Q0.0": 1}, "Produk ke-5, lampu menyala"], [4000, {"Q0.0": 0}, "RESET, lampu mati"]]},
+  {id: "L6", kind: "lat", title: "Lampu sein berkedip", desc: "Saat saklar sein I0.0 ON, lampu Q0.0 berkedip: kira-kira 0,5 detik menyala, 0,5 detik mati. Saat saklar OFF lampu mati.", io: {"I0.0": "Saklar sein", "Q0.0": "Lampu sein"},
+    hint: "Pakai dua timer yang bergantian. Rung 1: I0.0 + NC T1 lalu TON T0 (preset 5). Rung 2: NO T0 lalu TON T1 (preset 5). Rung 3: I0.0 + NC T0 lalu OUT Q0.0.",
+    ev: [[500, {"I0.0": 1}], [3200, {"I0.0": 0}]],
+    ck: [[300, {"Q0.0": 0}, "Saklar OFF, lampu mati"], [700, {"Q0.0": 1}, "Kedip: fase menyala"], [1100, {"Q0.0": 0}, "Kedip: fase mati"], [1600, {"Q0.0": 1}, "Kedip: menyala lagi"], [2100, {"Q0.0": 0}, "Kedip: mati lagi"], [3500, {"Q0.0": 0}, "Saklar OFF, lampu mati"]]},
+  {id: "P1", kind: "prk", title: "Konveyor: start-stop + overload", desc: "START (I0.0) menyalakan motor konveyor Q0.0 yang berpengunci. STOP (I0.1) mematikannya. OVERLOAD (I0.2 = 1 artinya terlalu panas) harus mematikan motor, menyalakan lampu alarm Q0.2, dan motor tidak boleh menyala lagi selama overload masih aktif. Lampu RUN Q0.1 menyala selama motor jalan. Setelah overload hilang, motor tetap mati sampai START ditekan lagi.", io: {"I0.0": "Tombol START", "I0.1": "Tombol STOP", "I0.2": "Overload", "Q0.0": "Motor konveyor", "Q0.1": "Lampu RUN", "Q0.2": "Lampu alarm"},
+    ev: [..._p(500, "I0.0"), [2000, {"I0.2": 1}], ..._p(3000, "I0.0"), [4000, {"I0.2": 0}], ..._p(5000, "I0.0"), ..._p(6500, "I0.1")],
+    ck: [[300, {"Q0.0": 0, "Q0.1": 0, "Q0.2": 0}, "Awal: semua mati"], [1500, {"Q0.0": 1, "Q0.1": 1, "Q0.2": 0}, "START: motor dan lampu RUN menyala"], [2500, {"Q0.0": 0, "Q0.1": 0, "Q0.2": 1}, "Overload: motor mati, alarm menyala"], [3800, {"Q0.0": 0, "Q0.2": 1}, "START saat overload ditolak"], [4500, {"Q0.0": 0, "Q0.2": 0}, "Overload hilang, motor tetap mati"], [6000, {"Q0.0": 1, "Q0.1": 1}, "START lagi, motor hidup"], [7500, {"Q0.0": 0, "Q0.1": 0}, "STOP, motor dan lampu RUN mati"]]},
+  {id: "P2", kind: "prk", title: "Motor Star-Delta", desc: "START (I0.0) menyalakan kontaktor utama Q0.0 dan kontaktor STAR Q0.1. Setelah 3 detik, STAR mati dan kontaktor DELTA Q0.2 menyala (utama tetap hidup). STAR dan DELTA tidak boleh menyala bersamaan. STOP (I0.1) mematikan semua. START berikutnya mulai lagi dari STAR.", io: {"I0.0": "Tombol START", "I0.1": "Tombol STOP", "Q0.0": "Kontaktor utama", "Q0.1": "Kontaktor STAR", "Q0.2": "Kontaktor DELTA"},
+    ev: [..._p(500, "I0.0"), ..._p(6000, "I0.1"), ..._p(8000, "I0.0")],
+    ck: [[300, {"Q0.0": 0, "Q0.1": 0, "Q0.2": 0}, "Awal: semua mati"], [1500, {"Q0.0": 1, "Q0.1": 1, "Q0.2": 0}, "Start: utama + STAR"], [2500, {"Q0.0": 1, "Q0.1": 1, "Q0.2": 0}, "Sebelum 3 detik masih STAR"], [4500, {"Q0.0": 1, "Q0.1": 0, "Q0.2": 1}, "Setelah 3 detik: utama + DELTA"], [7000, {"Q0.0": 0, "Q0.1": 0, "Q0.2": 0}, "STOP: semua mati"], [8500, {"Q0.0": 1, "Q0.1": 1, "Q0.2": 0}, "Start lagi dari STAR"]]},
+  {id: "P3", kind: "prk", title: "Pompa oli tangki (2 sensor level)", desc: "Sensor RENDAH (I0.0 = 1 artinya oli di atas batas rendah) dan sensor TINGGI (I0.1 = 1 artinya oli sudah mencapai batas tinggi). Pompa Q0.0 menyala ketika oli turun di bawah batas rendah, dan terus menyala sampai oli mencapai batas tinggi. Selama oli di antara rendah dan tinggi, pompa mengikuti keadaan sebelumnya.", io: {"I0.0": "Sensor level rendah", "I0.1": "Sensor level tinggi", "Q0.0": "Pompa oli"}, init: {"I0.0": 1, "I0.1": 1},
+    ev: [[0, {"I0.0": 1, "I0.1": 1}], [1000, {"I0.1": 0}], [2000, {"I0.0": 0}], [3000, {"I0.0": 1}], [4000, {"I0.1": 1}]],
+    ck: [[300, {"Q0.0": 0}, "Tangki penuh, pompa mati"], [1500, {"Q0.0": 0}, "Oli turun tapi masih di atas rendah, pompa mati"], [2500, {"Q0.0": 1}, "Di bawah rendah, pompa menyala"], [3500, {"Q0.0": 1}, "Naik di atas rendah, pompa tetap menyala"], [4500, {"Q0.0": 0}, "Mencapai tinggi, pompa mati"]]},
+  {id: "P4", kind: "prk", title: "Pendorong produksi (counter + timer)", desc: "Sensor I0.0 menghitung kotak yang lewat. Setelah 3 kotak, solenoid pendorong Q0.0 menyala selama 2 detik, lalu mati dan hitungan kembali ke 0 untuk kelompok berikutnya.", io: {"I0.0": "Sensor kotak", "Q0.0": "Solenoid pendorong"},
+    ev: [..._p(500, "I0.0", 200), ..._p(1000, "I0.0", 200), ..._p(1500, "I0.0", 200), ..._p(5000, "I0.0", 200), ..._p(5500, "I0.0", 200), ..._p(6000, "I0.0", 200)],
+    ck: [[1400, {"Q0.0": 0}, "Baru 2 kotak, solenoid mati"], [2000, {"Q0.0": 1}, "Kotak ke-3, solenoid menyala"], [3000, {"Q0.0": 1}, "Solenoid masih menyala (kurang dari 2 detik)"], [4000, {"Q0.0": 0}, "Setelah 2 detik solenoid mati"], [6500, {"Q0.0": 1}, "Kelompok kedua: solenoid menyala lagi"], [8500, {"Q0.0": 0}, "Kelompok kedua selesai, solenoid mati"]]},
+  {id: "P5", kind: "prk", title: "Pengaman starter motor", desc: "Tombol starter I0.0 hanya boleh menyalakan relay starter Q0.0 jika sakelar aman I0.1 = 1 (mis. gigi netral atau kopling ditarik) dan mesin belum hidup (I0.2 = 0). Begitu mesin hidup (I0.2 = 1) starter langsung mati. Starter juga dibatasi maksimal 3 detik menyala terus-menerus. Setelah terkunci karena melebihi 3 detik, tombol harus dilepas dulu sebelum bisa dipakai lagi.", io: {"I0.0": "Tombol starter", "I0.1": "Sakelar aman (netral/kopling)", "I0.2": "Sensor mesin hidup", "Q0.0": "Relay starter"},
+    ev: [[500, {"I0.0": 1}], [1500, {"I0.0": 0}], [2000, {"I0.1": 1}], [2500, {"I0.0": 1}], [3500, {"I0.2": 1}], [4500, {"I0.0": 0}], [5000, {"I0.2": 0}], [5500, {"I0.0": 1}], [10000, {"I0.0": 0}], [10500, {"I0.0": 1}]],
+    ck: [[300, {"Q0.0": 0}, "Awal: starter mati"], [1000, {"Q0.0": 0}, "Tidak aman, starter ditolak"], [3000, {"Q0.0": 1}, "Aman, starter menyala"], [4000, {"Q0.0": 0}, "Mesin hidup, starter mati"], [6500, {"Q0.0": 1}, "Starter menyala lagi"], [9000, {"Q0.0": 0}, "Lewat 3 detik, starter terkunci mati"], [9900, {"Q0.0": 0}, "Masih terkunci selama tombol ditahan"], [11000, {"Q0.0": 1}, "Setelah tombol dilepas, bisa dipakai lagi"]]},
+  {id: "P6", kind: "prk", title: "Sein kiri, kanan, dan hazard", desc: "Sein kiri (I0.0) membuat lampu Q0.0 berkedip, sein kanan (I0.1) membuat lampu Q0.1 berkedip, hazard (I0.2) membuat kedua lampu berkedip bersamaan. Kedipan kira-kira 0,5 detik menyala dan 0,5 detik mati. Kalau semua saklar OFF, semua lampu mati.", io: {"I0.0": "Saklar sein kiri", "I0.1": "Saklar sein kanan", "I0.2": "Saklar hazard", "Q0.0": "Lampu kiri", "Q0.1": "Lampu kanan"},
+    ev: [[500, {"I0.0": 1}], [2500, {"I0.0": 0}], [3000, {"I0.1": 1}], [4000, {"I0.1": 0}], [5000, {"I0.2": 1}], [6500, {"I0.2": 0}]],
+    ck: [[700, {"Q0.0": 1, "Q0.1": 0}, "Sein kiri: kiri menyala"], [1100, {"Q0.0": 0, "Q0.1": 0}, "Sein kiri: fase mati"], [1600, {"Q0.0": 1, "Q0.1": 0}, "Sein kiri: kedip lagi"], [2700, {"Q0.0": 0, "Q0.1": 0}, "Semua OFF, mati"], [3200, {"Q0.0": 0, "Q0.1": 1}, "Sein kanan: kanan menyala"], [3600, {"Q0.0": 0, "Q0.1": 0}, "Sein kanan: fase mati"], [4200, {"Q0.0": 0, "Q0.1": 0}, "Sein kanan OFF, mati"], [5200, {"Q0.0": 1, "Q0.1": 1}, "Hazard: kiri dan kanan menyala"], [5600, {"Q0.0": 0, "Q0.1": 0}, "Hazard: fase mati"], [6100, {"Q0.0": 1, "Q0.1": 1}, "Hazard: kedip lagi"], [6700, {"Q0.0": 0, "Q0.1": 0}, "Hazard OFF, mati"]]},
+];
+/*PLC_ENGINE_END*/
+const PLC_QZ = [["PLC adalah singkatan dari ...", ["Programmable Logic Controller", "Power Line Controller", "Program Loop Counter", "Practical Logic Circuit"]], ["Bagian PLC yang menjalankan program adalah ...", ["Modul output", "Terminal input", "CPU", "Catu daya"]], ["Tombol, sakelar, dan sensor dihubungkan ke bagian ...", ["Kabel programming", "Catu daya saja", "Modul output", "Modul input"]], ["Lampu, kontaktor, dan solenoid dihubungkan ke bagian ...", ["Modul output", "Kabel programming", "Modul input", "Memori program"]], ["Urutan siklus scan PLC yang benar adalah ...", ["Baca output, tulis input, jalankan program", "Jalankan program, tulis output, baca input", "Baca input, jalankan program, tulis output", "Tulis output, baca input, jalankan program"]], ["Bahasa pemrograman PLC yang bentuknya mirip diagram rangkaian relay disebut ...", ["Flowchart", "Assembly motor", "Ladder Diagram", "Diagram blok mesin"]], ["Kontak NO pada ladder menghantar (aktif) ketika bit alamatnya bernilai ...", ["Selalu aktif", "1", "0", "Tidak pernah aktif"]], ["Kontak NC pada ladder menghantar (aktif) ketika bit alamatnya bernilai ...", ["Berubah-ubah", "0", "1", "Tidak pernah aktif"]], ["Di simulator ini tombol STOP bernilai 1 saat ditekan. Agar motor mati saat STOP ditekan, STOP dipasang sebagai ...", ["Kontak NO paralel dengan START", "Kontak NC seri dengan jalur motor", "Kontak NO seri dengan jalur motor", "Kontak NC paralel dengan START"]], ["Rangkaian pengunci (self-holding) dibuat dengan cara ...", ["Memasang kontak output seri dengan tombol START", "Memasang kontak output paralel dengan tombol START", "Memasang timer di input", "Memasang dua tombol STOP"]], ["Fungsi interlock adalah ...", ["Menyimpan hasil hitungan", "Mereset timer otomatis", "Mencegah dua output yang berlawanan menyala bersamaan", "Mempercepat putaran motor"]], ["Contoh pemakaian interlock yang tepat adalah pada ...", ["Lampu indikator saja", "Kontaktor maju dan mundur motor", "Sensor suhu", "Tombol reset counter"]], ["Timer TON (on-delay) bekerja dengan cara ...", ["Menghitung jumlah pulsa input", "Output aktif seketika lalu mati setelah waktu preset", "Menyimpan nilai ke memori", "Output aktif setelah inputnya aktif terus selama waktu preset"]], ["Jika input timer TON mati sebelum waktu preset habis maka ...", ["Output tetap aktif", "Timer kembali ke 0", "Program berhenti", "Timer lanjut menghitung"]], ["Pada PLC Omron, satuan waktu preset instruksi TIM adalah ...", ["1 menit", "0,1 detik", "1 milidetik", "1 detik"]], ["Counter CTU menambah hitungan setiap kali ...", ["Satu scan selesai", "Satu detik berlalu", "Input hitung mengalami sinyal naik (OFF ke ON)", "Tombol STOP ditekan"]], ["Agar counter CTU kembali ke 0 diperlukan ...", ["Mematikan lampu output", "Menghapus program", "Sinyal reset", "Mengganti timer"]], ["Pada simulator ini alamat output Omron 10.00 setara dengan alamat IEC ...", ["Q0.0", "M0.0", "I0.0", "T0"]], ["Alamat input I0.0 versi IEC pada simulator ini setara dengan alamat Omron ...", ["W0.00", "T0000", "10.00", "0.00"]], ["Double coil (satu alamat output dipakai OUT di dua rung) berbahaya karena ...", ["Program tidak bisa disimpan", "PLC langsung rusak", "Rung yang paling bawah menimpa hasil rung di atasnya", "Timer menjadi mati"]], ["Keuntungan PLC dibanding rangkaian relay konvensional adalah ...", ["Tidak butuh sumber listrik", "Logika bisa diubah lewat program tanpa mengubah banyak kabel", "Selalu lebih murah", "Tidak butuh input"]], ["Pada rangkaian start-stop yang benar, tombol STOP dipasang ...", ["Hanya di output", "Di luar rung", "Seri sehingga memutus jalur dan pengunci", "Paralel dengan START"]], ["Pada rangkaian star-delta, kontaktor star dan delta harus ...", ["Menyala bersamaan", "Saling interlock agar tidak menyala bersamaan", "Tanpa timer", "Memakai satu coil yang sama"]], ["Lampu sein yang berkedip dapat dibuat dengan ...", ["Instruksi SET tanpa RST", "Dua timer yang bergantian (flasher)", "Satu kontak NO saja", "Counter saja"]]];
+
+/* ---- Materi PLC (DRAFT dari Claude, periksa lagi dengan buku/dinas) ---- */
+const PLC_MATERI = [
+  ["1. Apa itu PLC dan kenapa dipakai?", `<p><b>PLC</b> (Programmable Logic Controller) adalah komputer kecil yang tahan banting untuk mengendalikan mesin dan proses di pabrik. Dulu logika mesin dibuat dari banyak relay dan kabel. Kalau mau ubah urutan kerja, kabelnya dibongkar. Dengan PLC, cukup ubah program.</p>
+    <p><b>Dipakai di mana?</b> Jalur perakitan sepeda motor, conveyor, mesin press, pengecatan, pompa dan tangki, lift, mesin pengepakan.</p>
+    <p><b>Kaitannya dengan sepeda motor:</b> motor yang kita servis tidak memakai PLC (motor memakai CDI atau ECU). Tapi pabrik yang membuat motor itu memakai PLC. Logika kelistrikan motor (starter, sein, kipas radiator) juga cocok untuk latihan berpikir logika PLC, jadi sebagian tugas kita memakai contoh itu.</p>`],
+  ["2. Bagian-bagian PLC", `<ul><li><b>CPU</b>: otak yang menjalankan program.</li><li><b>Modul input</b>: tempat memasang tombol, sakelar, dan sensor.</li><li><b>Modul output</b>: tempat memasang lampu, kontaktor, solenoid, dan motor kecil.</li><li><b>Catu daya</b>: sumber listrik PLC.</li><li><b>Alat pemrograman</b>: laptop dengan software (misalnya CX-Programmer untuk Omron).</li></ul>
+    <p>Ingat: <b>input = sinyal masuk ke PLC</b>, <b>output = perintah keluar dari PLC</b>.</p>`],
+  ["3. Cara kerja: siklus scan", `<p>PLC bekerja berulang sangat cepat dengan urutan tetap:</p><ol><li>Baca semua input.</li><li>Jalankan program dari rung paling atas ke bawah.</li><li>Tulis hasilnya ke output.</li><li>Ulangi dari awal.</li></ol>
+    <p>Satu putaran disebut <b>scan</b>. Di simulator kita, satu scan = 0,1 detik supaya terlihat jelas. Karena program dijalankan dari atas ke bawah, <b>urutan rung berpengaruh</b>.</p>`],
+  ["4. Ladder Diagram", `<p>Ladder (tangga) adalah bahasa program yang bentuknya seperti diagram rangkaian relay. Ada dua rel di kiri dan kanan, dan anak tangganya disebut <b>rung</b>. Di tiap rung ada <b>kontak</b> (syarat) di kiri dan <b>output</b> (hasil) di kanan.</p>
+    <p>Aturan dasarnya: kalau jalur dari kiri sampai ke output <b>tersambung</b> ("ada aliran"), output aktif. Kontak yang disusun <b>seri</b> (berurutan) artinya DAN. Kontak yang disusun <b>paralel</b> (atas-bawah) artinya ATAU.</p>
+    <p>Di editor kita: tiap kolom punya dua slot (atas dan bawah). Dua slot di satu kolom = paralel (ATAU). Antar kolom = seri (DAN). Output ada di ujung kanan.</p>`],
+  ["5. Kontak NO dan NC", `<ul><li><b>NO</b> (Normally Open) ┤ ├ : menghantar kalau bit alamatnya <b>1</b>.</li><li><b>NC</b> (Normally Closed) ┤/├ : menghantar kalau bit alamatnya <b>0</b>.</li></ul>
+    <p><b>Penting:</b> di simulator ini tombol STOP bernilai 1 saat ditekan, jadi di program dipakai kontak <b>NC</b> supaya jalur putus saat STOP ditekan. Di instalasi asli tombol STOP biasanya dikabel NC demi keamanan (kabel putus = berhenti), sehingga logika programnya bisa terbalik. Ikuti petunjuk di tiap tugas.</p>`],
+  ["6. Output: OUT, SET, RST", `<ul><li><b>OUT</b>: output aktif selama jalur tersambung, mati kalau jalur putus.</li><li><b>SET</b>: output <b>dikunci aktif</b> begitu jalur tersambung, walau jalur putus lagi.</li><li><b>RST</b> (reset): mematikan output yang dikunci SET.</li></ul>
+    <p><b>Alamat memori (M)</b> dipakai sebagai "catatan" internal yang tidak tersambung ke kabel luar.</p>`],
+  ["7. Self-holding (pengunci) dan rangkaian Start-Stop", `<p>Tombol START hanya ditekan sebentar, tapi motor harus tetap hidup. Caranya: pasang <b>kontak output itu sendiri</b> paralel dengan tombol START. Begitu motor hidup, kontaknya menggantikan tombol START.</p>
+    <p>Rumusnya: <b>(START ATAU Motor) DAN tidak STOP → Motor</b>.</p><p>Tombol STOP dipasang <b>seri</b> supaya memutus seluruh jalur. Dengan susunan ini STOP "menang" kalau START dan STOP ditekan bersamaan. Itu yang kita inginkan demi keselamatan.</p>`],
+  ["8. Interlock (saling kunci)", `<p>Interlock mencegah dua output yang <b>berlawanan</b> menyala bersamaan, misalnya motor maju dan mundur. Kalau keduanya hidup, kontaktor bisa korsleting.</p>
+    <p>Caranya: di rung maju pasang kontak <b>NC dari output mundur</b>, dan di rung mundur pasang kontak <b>NC dari output maju</b>. Contoh lain: kontaktor STAR dan DELTA pada motor star-delta.</p>`],
+  ["9. Timer TON (tunda hidup)", `<p>TON menghitung waktu selama inputnya aktif <b>terus-menerus</b>. Begitu waktu mencapai preset, bit timer (misalnya T0) menjadi 1. Kalau input mati sebelum waktunya, timer <b>kembali ke 0</b>.</p>
+    <p>Preset di simulator memakai satuan <b>0,1 detik</b>. Preset 50 = 5 detik. (Di Omron juga 0,1 detik, ditulis #0050.)</p>
+    <p>Contoh: kipas radiator menyala setelah mesin panas 5 detik, atau motor star berpindah ke delta setelah 3 detik. Dua timer bergantian bisa membuat <b>lampu berkedip</b> (flasher), seperti lampu sein.</p>`],
+  ["10. Counter CTU (penghitung naik)", `<p>CTU menambah hitungan <b>setiap input berubah dari OFF ke ON</b> (sinyal naik), bukan selama input ON. Ketika hitungan mencapai preset, bit counter (misalnya C0) menjadi 1. Counter hanya kembali ke 0 kalau ada sinyal <b>reset</b>.</p>
+    <p>Contoh: menghitung kotak di conveyor, setelah 5 kotak lampu menyala atau pendorong bekerja.</p>`],
+  ["11. Alamat: gaya IEC dan gaya Omron (CX-Programmer)", `<p>Simulator punya dua tampilan alamat. Programnya sama, hanya tulisannya yang berbeda. Pilih dengan tombol <b>IEC</b> atau <b>Omron CX</b> di editor.</p>
+    <table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="background:#eef2ff"><th>Fungsi</th><th>IEC</th><th>Omron CX</th></tr>
+    <tr><td>Input</td><td>I0.0</td><td>0.00</td></tr><tr><td>Output</td><td>Q0.0</td><td>10.00</td></tr><tr><td>Bit kerja (memori)</td><td>M0.0</td><td>W0.00</td></tr>
+    <tr><td>Timer</td><td>T0 (preset 5.0 s)</td><td>TIM 0000 (preset #0050)</td></tr><tr><td>Counter</td><td>C0</td><td>CNT 0000</td></tr>
+    <tr><td>Kontak NO / NC</td><td>┤ ├ / ┤/├</td><td>LD, AND, OR / LD NOT</td></tr><tr><td>Output</td><td>OUT</td><td>OUT</td></tr></table>
+    <p class="small">Catatan: alamat Omron asli bergantung seri PLC (contoh: seri CPM memakai output 10.00, seri CP1E/CJ sering memakai 100.00). Di simulator kita dipakai 0.00 untuk input dan 10.00 untuk output sebagai contoh. Cocokkan dengan modul PLC di bengkel sekolah.</p>`],
+  ["12. Cara memakai simulator", `<ol><li>Buka tab <b>PLC</b>, pilih Latihan atau Praktek.</li><li>Ketuk kotak di ladder, pilih jenis kontak (NO atau NC) dan alamatnya, lalu <b>Terapkan</b>. Kotak paling kanan adalah output.</li><li>Tombol <b>Tambah rung</b> menambah anak tangga.</li><li>Tekan <b>▶ Jalankan</b>. Ubah input dengan tombol sakelar atau tombol <b>tekan sebentar</b>. Kotak yang berwarna hijau artinya sedang menghantar.</li><li>Tekan <b>Cek hasil</b> untuk menjalankan skenario uji.</li><li>Di Praktek, kalau sudah yakin tekan <b>Kirim ke guru</b>. Kiriman <b>tidak bisa diubah</b>, dan nilai resmi dihitung guru dari program yang kamu kirim.</li></ol>
+    <p>Programmu tersimpan otomatis di HP selama belum dikirim.</p>`],
+  ["13. Kesalahan yang sering terjadi", `<ul><li><b>Double coil</b>: satu alamat output dipakai OUT di dua rung. Rung paling bawah menimpa yang di atas.</li><li>Lupa pengunci, jadi motor mati begitu tombol START dilepas.</li><li>STOP dipasang NO padahal harusnya NC (di simulator ini).</li><li>Lupa interlock pada dua output berlawanan.</li><li>Timer dipakai tapi bit timer tidak dipakai di rung lain.</li><li>Counter tidak diberi reset.</li></ul>`],
+  ["14. Contoh di dunia industri dan sepeda motor", `<ul><li><b>Pabrik motor</b>: conveyor perakitan (start-stop + overload), pendorong rangka (counter), mesin pengecatan (timer pengeringan), pompa oli pelumas (sensor level).</li><li><b>Motor besar</b>: star-delta untuk mengurangi arus start.</li><li><b>Logika kelistrikan motor</b>: pengaman starter (tidak boleh starter saat gigi masuk atau mesin sudah hidup), kipas radiator tunda, lampu sein dan hazard.</li></ul>
+    <p>Latihan dan praktek kita memakai contoh-contoh ini.</p>`],
+];
+
+/* ---- Statistik PLC (dipakai murid, guru, grafik) ---- */
+function plcStat(uid, ds, gate) {
+  const subs = (ds.plcSub || []).filter(x => x.uid === uid), qz = (ds.plcQuiz || []).find(x => x.uid === uid && x.set === "kuis1"), lat = (ds.plcLat || []).filter(x => x.uid === uid);
+  const vis = x => x && x.score != null && (!gate || x.pub === true);
+  const prak = PLC_TASKS.filter(t => t.kind === "prk").map(t => { const s = subs.find(x => x.tid === t.id); return {id: t.id, title: t.title, sent: !!s, score: vis(s) ? s.score : null, sub: s}; });
+  const kuis = vis(qz) ? qz.score : null, ps = prak.filter(x => x.score != null).map(x => x.score), pavg = ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : null;
+  const latDone = PLC_TASKS.filter(t => t.kind === "lat" && lat.some(x => x.tid === t.id && x.best >= 100)).length;
+  let fin = null; { const pr = [[kuis, 30], [pavg, 70]].filter(x => x[0] != null), w = pr.reduce((a, x) => a + x[1], 0); if (w) fin = Math.round(pr.reduce((a, x) => a + x[0] * x[1], 0) / w); }
+  return {prak, kuis, pavg: pavg == null ? null : Math.round(pavg), latDone, fin, sent: prak.filter(x => x.sent).length, quizSent: !!qz, qz};
+}
+const plcAvg = (uid, ds, gate) => plcStat(uid, ds, gate).fin;
+const plcGelar = f => f == null ? "Belum dinilai" : f < 40 ? "Pemula PLC" : f < 60 ? "Teknisi Magang" : f < 78 ? "Teknisi Junior" : f < 90 ? "Teknisi PLC" : "Master Ladder";
+const plcTask = id => PLC_TASKS.find(x => x.id === id);
+const plcDt = at => at && at.seconds ? new Date(at.seconds * 1000).toLocaleString("id-ID") : "";
+
+/* ---- Editor ladder ---- */
+const PLC_CSS = `<style>.plr{display:flex;align-items:stretch;gap:2px;margin:6px 0;overflow-x:auto;padding-bottom:2px}.plr .rail{width:4px;background:#475569;border-radius:2px;flex:none}.plc{display:flex;flex-direction:column;gap:3px;flex:none}.plb{width:38px;height:36px;padding:0!important;margin:0!important;min-height:0!important;font:9px/1.15 ui-monospace,monospace!important;border:1px solid #cbd5e1!important;border-radius:6px!important;background:#fff;color:#111!important;display:block}.plb.sel{outline:3px solid #4f46e5}.plb.out{width:64px;height:75px;background:#f1f5f9}.plnum{flex:none;width:12px;font-size:11px;color:#64748b;display:flex;align-items:center}</style>`;
+let PLC_TMR = null;
+function plcStop() { if (PLC_TMR) { clearInterval(PLC_TMR); PLC_TMR = null; } if (S.pl) S.pl.run = false; }
+const plcDraftKey = tid => "plcd_" + (me ? me.uid : "x") + "_" + tid;
+function plcSaveDraft() { const pl = S.pl; if (!pl || pl.ro) return; try { localStorage.setItem(plcDraftKey(pl.tid), JSON.stringify(pl.prog)); } catch (e) {} }
+function plcLoadDraft(tid) { try { const x = localStorage.getItem(plcDraftKey(tid)); return x ? plcClean(x) : null; } catch (e) { return null; } }
+function plcCell(pl, r, c, s) {
+  const sl = pl.prog.rungs[r].cols[c][s], sel = pl.sel && pl.sel.r === r && pl.sel.c === c && pl.sel.s === s, tr = pl.st && pl.st.tr && pl.st.tr[r] ? pl.st.tr[r].cols[c][s] : null;
+  return `<button class="plb${sel ? " sel" : ""}" data-act="plsel" data-r="${r}" data-c="${c}" data-s="${s}" style="background:${tr === true ? "#bbf7d0" : "#fff"}">${sl ? esc(plcLab(sl.a, pl.prog.mode)) + "<br>" + (sl.t === "NO" ? "┤ ├" : "┤/├") : "·"}</button>`;
+}
+function plcOutCell(pl, r) {
+  const o = pl.prog.rungs[r].out, sel = pl.sel && pl.sel.r === r && pl.sel.c === "o", md = pl.prog.mode, on = o && pl.st && pl.st.b[o.a];
+  let tx = "(output)"; if (o) tx = o.t === "TON" ? `TON ${esc(plcLab(o.a, md))}<br>${plcPre(o.p, md)}` : o.t === "CTU" ? `CTU ${esc(plcLab(o.a, md))}<br>n=${o.p}${o.r ? "<br>R:" + esc(plcLab(o.r, md)) : ""}` : `${o.t}<br>${esc(plcLab(o.a, md))}`;
+  return `<button class="plb out${sel ? " sel" : ""}" data-act="plsel" data-r="${r}" data-c="o" data-s="0" style="background:${on ? "#fde68a" : "#f1f5f9"}">${tx}</button>`;
+}
+function plcLadderHtml(pl) {
+  return pl.prog.rungs.map((rg, r) => { const tr = pl.st && pl.st.tr && pl.st.tr[r];
+    return `<div class="plr"><span class="plnum" style="${tr && tr.cond ? "color:#16a34a;font-weight:700" : ""}">${r + 1}</span><div class="rail"></div>${rg.cols.map((_, c) => `<div class="plc">${plcCell(pl, r, c, 0)}${plcCell(pl, r, c, 1)}</div>`).join("")}<div class="rail"></div>${plcOutCell(pl, r)}</div>`; }).join("");
+}
+const PLC_G = [["Input", PLC_I], ["Output", PLC_Q], ["Memori", PLC_M], ["Timer", PLC_T], ["Counter", PLC_C]];
+function plcPanelHtml(pl) {
+  if (pl.ro) return ""; const s = pl.sel; if (!s) return `<p class="small">Ketuk satu kotak di ladder untuk mengisinya. Kotak paling kanan adalah output.</p>`;
+  const t = plcTask(pl.tid), md = pl.prog.mode, nm = a => plcLab(a, md) + (t.io[a] ? " · " + t.io[a] : "");
+  const grp = (cur, groups) => groups.map(([l, list]) => `<optgroup label="${l}">${list.map(a => `<option value="${a}"${a === cur ? " selected" : ""}>${esc(nm(a))}</option>`).join("")}</optgroup>`).join("");
+  const rg = pl.prog.rungs[s.r];
+  if (s.c !== "o") { const cur = rg.cols[s.c][s.s];
+    return `<div class="card" style="background:#f8fafc;margin:8px 0 0"><b class="small">Rung ${s.r + 1} · kolom ${s.c + 1} · ${s.s ? "bawah (paralel dengan atas)" : "atas"}</b><select id="ple_t"><option value="">Kosong</option><option value="NO"${cur && cur.t === "NO" ? " selected" : ""}>Kontak NO ┤ ├</option><option value="NC"${cur && cur.t === "NC" ? " selected" : ""}>Kontak NC ┤/├</option></select><select id="ple_a">${grp(cur ? cur.a : "", PLC_G)}</select><div style="display:flex;gap:6px;margin-top:6px"><button data-act="plset">Terapkan</button><button class="alt" data-act="plclr">Kosongkan</button></div></div>`; }
+  const o = rg.out || {t: "OUT", a: "Q0.0"}, ot = s.ot || o.t, same = o.t === ot, lists = ot === "TON" ? [["Timer", PLC_T]] : ot === "CTU" ? [["Counter", PLC_C]] : [["Output", PLC_Q], ["Memori", PLC_M]];
+  const cur = same && rg.out ? o.a : lists[0][1][0];
+  return `<div class="card" style="background:#f8fafc;margin:8px 0 0"><b class="small">Rung ${s.r + 1} · output</b><select id="ple_ot" data-chg="plotype">${["OUT", "SET", "RST", "TON", "CTU"].map(x => `<option value="${x}"${x === ot ? " selected" : ""}>${x}${x === "OUT" ? " (output biasa)" : x === "SET" ? " (kunci aktif)" : x === "RST" ? " (reset kunci)" : x === "TON" ? " (timer tunda)" : " (counter naik)"}</option>`).join("")}</select><select id="ple_a">${grp(cur, lists)}</select>
+    ${ot === "TON" ? `<label class="small">Preset (satuan 0,1 detik, 50 = 5 detik)<input id="ple_p" type="number" min="1" max="9999" value="${same && o.p ? o.p : 10}"></label>` : ""}
+    ${ot === "CTU" ? `<label class="small">Preset (jumlah hitungan)<input id="ple_p" type="number" min="1" max="999" value="${same && o.p ? o.p : 3}"></label><label class="small">Alamat reset counter<select id="ple_r"><option value="">(tanpa reset)</option>${grp(same ? o.r : "", PLC_G)}</select></label>` : ""}
+    <div style="display:flex;gap:6px;margin-top:6px"><button data-act="plsetout">Terapkan</button><button class="alt" data-act="plclrout">Kosongkan</button></div></div>`;
+}
+function plcIoHtml(pl, t) {
+  const md = pl.prog.mode, f = k => `<div class="small"><b>${esc(plcLab(k, md))}</b> · ${esc(t.io[k])}</div>`;
+  return `<div style="display:flex;gap:16px;flex-wrap:wrap"><div><b class="small">Input</b>${Object.keys(t.io).filter(k => k[0] === "I").map(f).join("")}</div><div><b class="small">Output</b>${Object.keys(t.io).filter(k => k[0] === "Q").map(f).join("")}</div></div>`;
+}
+function plcSimHtml(pl, t) {
+  const st = pl.st, md = pl.prog.mode, ins = Object.keys(t.io).filter(k => k[0] === "I"), outs = Object.keys(t.io).filter(k => k[0] === "Q");
+  const used = pl.prog.rungs.filter(r => r.out && (r.out.t === "TON" || r.out.t === "CTU")).map(r => r.out);
+  return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button data-act="plrun">${pl.run ? "⏸ Berhenti" : "▶ Jalankan"}</button><button class="alt" data-act="plrst">↺ Reset simulasi</button></div>${pl.run ? "" : '<p class="small">Tekan Jalankan dulu, baru input berpengaruh.</p>'}
+    <b class="small">Input</b>${ins.map(k => `<div class="item" style="padding:6px 0"><span>${esc(plcLab(k, md))} <span class="small">${esc(t.io[k])}</span></span><span style="white-space:nowrap"><button class="${st.b[k] ? "" : "alt"}" data-act="pltog" data-a="${k}" style="padding:4px 10px">${st.b[k] ? "ON" : "OFF"}</button> <button class="alt" data-act="plpulse" data-a="${k}" style="padding:4px 10px">⚡ tekan</button></span></div>`).join("")}
+    <b class="small" style="display:block;margin-top:8px">Output</b><div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:4px">${outs.map(k => `<div style="text-align:center;min-width:78px"><div style="width:30px;height:30px;border-radius:50%;margin:0 auto;background:${st.b[k] ? "#facc15" : "#d1d5db"};box-shadow:${st.b[k] ? "0 0 14px #facc15" : "none"}"></div><div class="small">${esc(plcLab(k, md))}<br>${esc(t.io[k])}</div></div>`).join("")}</div>
+    ${used.length ? `<div class="small" style="margin-top:8px">${used.map(o => o.t === "TON" ? `${esc(plcLab(o.a, md))}: ${((st.acc[o.a] || 0) / 1000).toFixed(1)} / ${(o.p / 10).toFixed(1)} s${st.b[o.a] ? " ✔" : ""}` : `${esc(plcLab(o.a, md))}: hitung ${st.cnt[o.a] || 0} / ${o.p}${st.b[o.a] ? " ✔" : ""}`).join(" · ")}</div>` : ""}`;
+}
+function plcResHtml(pl, t) {
+  const r = pl.res; if (!r) return "";
+  const groups = []; r.res.forEach(x => { let g = groups.find(y => y.label === x.label); if (!g) groups.push(g = {label: x.label, ok: true, bad: null}); if (!x.ok) { g.ok = false; g.bad = g.bad || x; } });
+  const md = pl.prog.mode;
+  return `<div class="card"><b>Hasil uji: ${plcGrade(pl.prog, t).score}%</b> <span class="small">(${groups.filter(g => g.ok).length} dari ${groups.length} skenario lolos)</span>${groups.map(g => `<div class="item" style="display:block;padding:5px 0"><span>${g.ok ? "✅" : "❌"} ${esc(g.label)}</span>${g.ok ? "" : `<br><span class="small">pada detik ${(g.bad.t / 1000).toFixed(1)}: ${esc(plcLab(g.bad.k, md))} seharusnya ${g.bad.want ? "ON" : "OFF"}, hasilnya ${g.bad.got ? "ON" : "OFF"}</span>`}</div>`).join("")}${t.kind === "prk" ? '<p class="small">Ini hasil uji di HP-mu. Nilai resmi dihitung ulang guru dari program yang dikirim.</p>' : ""}</div>`;
+}
+function plcEditorHtml(pl) {
+  const t = plcTask(pl.tid), md = pl.prog.mode, scen = [...new Set(t.ck.map(c => c[2]).filter(Boolean))];
+  return PLC_CSS + `<div class="card"><div class="item" style="border:0;padding:0"><b>${esc(t.title)}</b><span class="small">${t.kind === "lat" ? "Latihan" : "Praktek (dinilai)"}</span></div><p>${esc(t.desc)}</p>
+    ${t.kind === "lat" && t.hint ? `<details><summary class="small">💡 Petunjuk</summary><p class="small">${esc(t.hint)}</p></details>` : ""}<div id="plc_io">${plcIoHtml(pl, t)}</div>
+    <details style="margin-top:6px"><summary class="small">Yang akan diuji (${scen.length} skenario)</summary><ul class="small">${scen.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details></div>
+    <div class="card"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px"><span class="small">Tampilan alamat:</span><button data-act="plmode" data-m="iec" class="${md === "iec" ? "" : "alt"}" style="padding:4px 10px">IEC</button><button data-act="plmode" data-m="omron" class="${md === "omron" ? "" : "alt"}" style="padding:4px 10px">Omron CX</button></div>
+    <div id="plc_ld">${plcLadderHtml(pl)}</div><div id="plc_ed">${plcPanelHtml(pl)}</div>
+    ${pl.ro ? "" : `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="alt" data-act="pladd">+ Tambah rung</button><button class="alt" data-act="pldelr">Hapus rung</button><button class="alt" data-act="plclear">Kosongkan semua</button></div>`}</div>
+    <div class="card" id="plc_sim">${plcSimHtml(pl, t)}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"><button data-act="plcheck">Cek hasil</button>${t.kind === "prk" && !pl.ro ? '<button class="green" data-act="plsend">Kirim ke guru (final)</button>' : ""}</div><div id="plc_res">${plcResHtml(pl, t)}</div>`;
+}
+function plcPaint(only) {
+  const pl = S.pl, t = pl && plcTask(pl.tid); if (!t) return;
+  const set = (id, h) => { const e = $i(id); if (e && e._h !== h) { e.innerHTML = h; e._h = h; } };
+  set("plc_ld", plcLadderHtml(pl)); set("plc_sim", plcSimHtml(pl, t));
+  if (!only) { set("plc_io", plcIoHtml(pl, t)); set("plc_ed", plcPanelHtml(pl)); set("plc_res", plcResHtml(pl, t)); }
+}
+function plcTick() { const pl = S.pl; if (!pl || !pl.run || !$i("plc_ld")) return plcStop(); plcScan(pl.prog, pl.st, true); plcPaint(true); }
+const plcEdited = () => { const pl = S.pl; if (pl.st) pl.st.tr = null; pl.res = null; plcSaveDraft(); };
+A.plsel = el => { const pl = S.pl; if (!pl) return; pl.sel = {r: +el.dataset.r, c: el.dataset.c === "o" ? "o" : +el.dataset.c, s: +el.dataset.s || 0}; plcPaint(); };
+A.plotype = el => { const pl = S.pl; if (!pl || !pl.sel) return; pl.sel.ot = el.value; plcPaint(); };
+A.plset = () => { const pl = S.pl, s = pl && pl.sel; if (!s || pl.ro || s.c === "o") return; const t = $i("ple_t").value; pl.prog.rungs[s.r].cols[s.c][s.s] = t ? {t, a: $i("ple_a").value} : null; plcEdited(); plcPaint(); };
+A.plclr = () => { const pl = S.pl, s = pl && pl.sel; if (!s || pl.ro || s.c === "o") return; pl.prog.rungs[s.r].cols[s.c][s.s] = null; plcEdited(); plcPaint(); };
+A.plsetout = () => {
+  const pl = S.pl, s = pl && pl.sel; if (!s || pl.ro || s.c !== "o") return; const t = $i("ple_ot").value, a = $i("ple_a").value;
+  const o = {t, a}; if (t === "TON") o.p = Math.max(1, Math.min(9999, parseInt($i("ple_p").value) || 10)); if (t === "CTU") { o.p = Math.max(1, Math.min(999, parseInt($i("ple_p").value) || 3)); o.r = $i("ple_r").value; }
+  pl.prog.rungs[s.r].out = o; s.ot = null; plcEdited(); plcPaint();
+};
+A.plclrout = () => { const pl = S.pl, s = pl && pl.sel; if (!s || pl.ro || s.c !== "o") return; pl.prog.rungs[s.r].out = null; s.ot = null; plcEdited(); plcPaint(); };
+A.pladd = () => { const pl = S.pl; if (!pl || pl.ro) return; if (pl.prog.rungs.length >= PLC_MAXR) return toast("Maksimal " + PLC_MAXR + " rung"); pl.prog.rungs.push(plcBlank().rungs[0]); pl.sel = {r: pl.prog.rungs.length - 1, c: 0, s: 0}; plcEdited(); plcPaint(); };
+A.pldelr = () => { const pl = S.pl; if (!pl || pl.ro) return; const r = pl.sel ? pl.sel.r : pl.prog.rungs.length - 1; if (!confirm("Hapus rung " + (r + 1) + "?")) return; pl.prog.rungs.splice(r, 1); if (!pl.prog.rungs.length) pl.prog.rungs = plcBlank().rungs; pl.sel = null; plcEdited(); plcPaint(); };
+A.plclear = () => { const pl = S.pl; if (!pl || pl.ro) return; if (!confirm("Kosongkan seluruh program?")) return; pl.prog = {mode: pl.prog.mode, rungs: plcBlank().rungs}; pl.sel = null; plcEdited(); plcPaint(); };
+A.plmode = el => { const pl = S.pl; if (!pl) return; pl.prog.mode = el.dataset.m; plcSaveDraft(); render(); };
+A.plrun = () => { const pl = S.pl; if (!pl) return; if (pl.run) plcStop(); else { pl.run = true; PLC_TMR = setInterval(plcTick, 100); } plcPaint(); };
+A.plrst = () => { const pl = S.pl; if (!pl) return; plcStop(); pl.st = plcNew(plcTask(pl.tid)); plcPaint(); };
+A.pltog = el => { const pl = S.pl; if (!pl) return; pl.st.b[el.dataset.a] = !pl.st.b[el.dataset.a]; plcPaint(true); };
+A.plpulse = el => { const pl = S.pl; if (!pl) return; const a = el.dataset.a; pl.st.b[a] = true; plcPaint(true); setTimeout(() => { if (S.pl === pl) { pl.st.b[a] = false; plcPaint(true); } }, 300); };
+A.plcheck = async () => {
+  const pl = S.pl; if (!pl) return; const t = plcTask(pl.tid); pl.res = plcRaw(pl.prog, t); const g = plcGrade(pl.prog, t); pl.res = {res: g.res}; plcPaint();
+  if (t.kind === "lat" && !pl.ro && g.score > 0) { const prev = (await load("plcLat")).find(x => x.tid === t.id); if (!prev || (prev.best || 0) < g.score) { await setDoc(doc(db, "plcLat", me.uid + "_" + t.id), {uid: me.uid, tid: t.id, best: g.score, at: serverTimestamp()}); inval("plcLat"); if (g.score >= 100) toast("Latihan selesai 🎉"); } }
+};
+A.plsend = async () => {
+  const pl = S.pl; if (!pl || pl.ro) return; const t = plcTask(pl.tid);
+  if (!pl.prog.rungs.some(r => r.out)) return alert("Programmu masih kosong.");
+  if (!confirm("Kirim ke guru? Kiriman TIDAK bisa diubah lagi. Nilai resmi dihitung guru dari program yang kamu kirim.")) return;
+  plcStop(); await setDoc(doc(db, "plcSub", me.uid + "_" + t.id), {uid: me.uid, tid: t.id, mode: pl.prog.mode, prog: JSON.stringify(pl.prog), at: serverTimestamp()});
+  try { localStorage.removeItem(plcDraftKey(t.id)); } catch (e) {} inval("plcSub"); toast("Terkirim ke guru"); S.pl = null; S.page = "plc"; window.scrollTo(0, 0); render();
+};
+A.plopen = async el => {
+  plcStop(); const t = plcTask(el.dataset.id); if (!t) return; const sub = t.kind === "prk" ? (await load("plcSub")).find(x => x.tid === t.id) : null, prog = sub ? plcClean(sub.prog) : plcLoadDraft(t.id);
+  S.pl = {tid: t.id, prog: prog || plcBlank(), st: plcNew(t), sel: null, res: null, run: false, ro: !!sub, sub}; S.page = "plctask"; window.scrollTo(0, 0); render();
+};
+
+/* ---- Halaman murid ---- */
+const plcBack = (to, l) => `<button class="alt" data-act="go" data-p="${to || "plc"}" style="margin-bottom:10px">← ${l || "PLC"}</button>`;
+async function pPlc() {
+  plcStop(); const ds = await loadAll("plcSub", "plcQuiz", "plcLat"), st = plcStat(me.uid, ds, true), lat = id => (ds.plcLat.find(x => x.tid === id) || {}).best || 0;
+  return backBtn() + `<div class="card" style="background:linear-gradient(135deg,#0f172a,#312e81);color:#fff"><div class="small" style="color:#c7d2fe">Mapel tambahan · terhubung dengan PKSM</div><h2 style="color:#fff;margin:4px 0">🔌 PLC &amp; Ladder</h2>
+      <div style="display:flex;align-items:center;gap:14px"><div style="font-size:44px;font-weight:800">${st.fin == null ? "–" : st.fin}</div><div><div>${plcGelar(st.fin)}</div><div class="small" style="color:#c7d2fe">Nilai resmi muncul setelah diumumkan guru</div></div></div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px"><button data-act="go" data-p="plcmat">📖 Materi</button><button data-act="go" data-p="plcquiz">❓ Kuis PLC</button><button data-act="go" data-p="plcgraf" style="grid-column:1/3;background:linear-gradient(135deg,#6366f1,#ec4899)">📈 Grafik PLC</button></div>
+    <h2>Simulasi Latihan <span class="small">(${st.latDone}/6 selesai, tidak dinilai)</span></h2>${PLC_TASKS.filter(t => t.kind === "lat").map(t => `<button class="alt" data-act="plopen" data-id="${t.id}" style="width:100%;text-align:left;margin-bottom:6px">${lat(t.id) >= 100 ? "✅" : "▫️"} ${esc(t.title)}${lat(t.id) ? ` <span class="small">· terbaik ${lat(t.id)}%</span>` : ""}</button>`).join("")}
+    <h2>Simulasi Praktek <span class="small">(dinilai guru)</span></h2>${PLC_TASKS.filter(t => t.kind === "prk").map(t => { const p = st.prak.find(x => x.id === t.id); return `<button class="alt" data-act="plopen" data-id="${t.id}" style="width:100%;text-align:left;margin-bottom:6px">${p.sent ? "📨" : "🛠️"} ${esc(t.title)} <span class="small">· ${p.score != null ? "nilai " + p.score : p.sent ? "terkirim, menunggu guru" : "belum dikerjakan"}</span></button>`; }).join("")}
+    <p class="small">Praktek hanya bisa dikirim sekali dan tidak bisa diubah. Nilai resmi dihitung guru dari program yang kamu kirim.</p>`;
+}
+const plcMatHtml = () => PLC_MATERI.map(([t, h], i) => `<details class="card"${i === 0 ? " open" : ""}><summary><b>${esc(t)}</b></summary><div style="margin-top:8px">${h}</div></details>`).join("");
+async function pPlcMat() { plcStop(); return plcBack("plc") + `<h2>Materi PLC</h2>` + plcMatHtml() + `<p class="small">Materi ini draft yang disiapkan untuk pembelajaran. Kalau ada yang berbeda dengan buku atau modul di bengkel, ikuti modul dari guru.</p>`; }
+async function pPlcTask() { if (!S.pl) { S.page = "plc"; return pPlc(); } plcStop(); S.pl.st = S.pl.st || plcNew(plcTask(S.pl.tid)); return plcBack("plc") + plcEditorHtml(S.pl) + (S.pl.ro ? `<div class="card small">Praktek ini sudah dikirim${S.pl.sub ? " (" + plcDt(S.pl.sub.at) + ")" : ""} dan tidak bisa diubah. Kamu masih bisa menjalankannya.</div>` : ""); }
+
+/* ---- Kuis PLC ---- */
+async function plcKeys() { try { const d = await getDoc(doc(db, "plcKeys", "kuis1")); return d.exists() ? d.data().k : null; } catch (e) { return null; } }
+const plcMkQuiz = mode => ({mode, qs: shuffle(PLC_QZ.map((_, i) => i)).map(i => ({i, opts: shuffle(PLC_QZ[i][1].map((x, ci) => ({x, ci})))}))});
+function plcQuizHtml() {
+  const z = S.pq;
+  return `<div class="card"><h2>Kuis PLC${z.mode === "lat" ? " · latihan" : ""}</h2><p class="small">${z.mode === "lat" ? "Latihan ulang, tidak dinilai." : "Kuis resmi, hanya sekali. Nilai resmi dihitung guru. Jangan tutup halaman sebelum klik Kirim."} Urutan soal dan pilihan diacak.</p></div>` +
+    z.qs.map((q, n) => `<div class="card"><b>${n + 1}. ${esc(PLC_QZ[q.i][0])}</b>${q.opts.map((o, j) => `<label class="item" style="display:flex;gap:8px;align-items:flex-start;border:0;padding:6px 0"><input type="radio" name="pq${n}" value="${o.ci}" style="width:auto;margin-top:3px"><span>${esc(o.x)}</span></label>`).join("")}</div>`).join("") + `<button data-act="pqsend" style="margin-bottom:20px">Kirim jawaban</button>`;
+}
+function plcQuizResult(ans, key, official) {
+  const wrong = []; let ok = 0; PLC_QZ.forEach((q, i) => { if (ans[i] === key[i]) ok++; else wrong.push({q: q[0], a: q[1][key[i]]}); });
+  return {score: Math.round(ok / PLC_QZ.length * 100), ok, n: PLC_QZ.length, wrong, official};
+}
+async function pPlcQuiz() {
+  plcStop(); const ds = await loadAll("plcQuiz"), q = ds.plcQuiz.find(x => x.set === "kuis1"), back = plcBack("plc");
+  if (S.pq) return back + plcQuizHtml();
+  if (S.pqDone) { const d = S.pqDone;
+    return back + (d.nokey ? `<div class="card">Jawabanmu sudah terkirim. Kunci jawaban belum dipasang guru, jadi hasil belum bisa ditampilkan.</div>` : `<div class="card" style="text-align:center"><div class="small">${d.official ? "Skor sementara (di HP-mu)" : "Skor latihan"}</div><div style="font-size:48px;font-weight:800">${d.score}</div><div class="small">${d.ok} benar dari ${d.n}</div>${d.official ? '<div class="small">Nilai resmi menunggu guru.</div>' : ""}</div>${d.wrong.length ? `<div class="card"><h2>Yang masih salah</h2>${d.wrong.map(w => `<div class="item" style="display:block"><b>${esc(w.q)}</b><br><span class="small">Jawaban benar: ${esc(w.a)}</span></div>`).join("")}</div>` : '<div class="card">Semua benar. Mantap!</div>'}`) + `<button data-act="pqclose">Oke</button>`; }
+  if (!q) return back + `<div class="card"><h2>Kuis PLC</h2><p>${PLC_QZ.length} soal pilihan ganda dari materi PLC. <b>Hanya bisa dikerjakan sekali</b> dan nilainya resmi (dihitung guru). Baca materi dulu ya.</p><button data-act="pqstart">Mulai kuis</button></div>`;
+  const pub = q.pub === true && q.score != null;
+  return back + `<div class="card"><h2>Kuis PLC</h2><p>Jawabanmu sudah terkirim (${plcDt(q.at)}).</p>${pub ? `<div style="text-align:center"><div class="small">Nilai resmi</div><div style="font-size:48px;font-weight:800">${q.score}</div></div>` : '<p class="small">Nilai resmi menunggu guru.</p>'}<div style="display:flex;gap:6px;flex-wrap:wrap"><button data-act="pqrev">Lihat pembahasan</button><button class="alt" data-act="pqlat">Latihan ulang (tidak dinilai)</button></div></div>`;
+}
+A.pqstart = () => { if (!confirm("Mulai kuis resmi? Hanya bisa dikirim sekali.")) return; S.pq = plcMkQuiz("off"); S.pqDone = null; window.scrollTo(0, 0); render(); };
+A.pqlat = async () => { const k = await plcKeys(); if (!k) return alert("Kunci jawaban belum dipasang guru."); S.pq = plcMkQuiz("lat"); S.pqDone = null; window.scrollTo(0, 0); render(); };
+A.pqclose = () => { S.pqDone = null; render(); };
+A.pqrev = async () => { const q = (await load("plcQuiz")).find(x => x.set === "kuis1"), k = await plcKeys(); S.pqDone = !q || !k ? {nokey: true} : plcQuizResult(q.ans || [], k, true); render(); };
+A.pqsend = async () => {
+  const z = S.pq; if (!z) return; const ans = PLC_QZ.map(() => -1); let miss = 0;
+  z.qs.forEach((q, n) => { const c = document.querySelector(`input[name="pq${n}"]:checked`); if (c) ans[q.i] = +c.value; else miss++; });
+  if (miss && !confirm(miss + " soal belum dijawab. Tetap kirim?")) return;
+  if (z.mode === "lat") { const k = await plcKeys(); if (!k) return alert("Kunci jawaban belum dipasang guru."); S.pqDone = plcQuizResult(ans, k, false); S.pq = null; window.scrollTo(0, 0); return render(); }
+  try { await setDoc(doc(db, "plcQuiz", me.uid + "_kuis1"), {uid: me.uid, set: "kuis1", ans, at: serverTimestamp()}); } catch (e) { return alert("Gagal mengirim. Mungkin kuis sudah pernah dikirim."); }
+  inval("plcQuiz"); const k = await plcKeys(); S.pqDone = k ? plcQuizResult(ans, k, true) : {nokey: true}; S.pq = null; window.scrollTo(0, 0); render();
+};
+
+/* ---- Grafik PLC (eksklusif) ---- */
+async function pPlcGraf() {
+  plcStop(); const ds = await loadAll("plcSub", "plcQuiz", "plcLat"), st = plcStat(me.uid, ds, true), batas = 78;
+  const ax = [["Latihan", st.latDone / 6 * 100], ["Kuis", st.kuis || 0], ["Praktek", st.pavg || 0], ["Tuntas", st.prak.filter(x => x.score != null && x.score >= batas).length / 6 * 100], ["Kirim", st.sent / 6 * 100]];
+  const C = 120, R = 78, pt = (i, v) => { const a = (-90 + i * 72) * Math.PI / 180, r = R * v / 100; return [C + r * Math.cos(a), C + r * Math.sin(a)]; };
+  const poly = v => ax.map((_, i) => pt(i, v).join(",")).join(" "), data = ax.map((a, i) => pt(i, a[1]).join(",")).join(" ");
+  const circ = 2 * Math.PI * 54, f = st.fin == null ? 0 : st.fin;
+  return plcBack("plc") + `<div class="card" style="background:linear-gradient(160deg,#020617,#1e1b4b 60%,#4c1d95);color:#fff;border:0">
+    <div style="text-align:center"><div class="small" style="color:#c7d2fe">GRAFIK EKSKLUSIF</div><h2 style="color:#fff;margin:2px 0">🔌 PLC &amp; Ladder</h2>
+    <svg width="150" height="150" viewBox="0 0 150 150"><defs><linearGradient id="plg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#e879f9"/></linearGradient></defs><circle cx="75" cy="75" r="54" stroke="#ffffff22" stroke-width="12" fill="none"/><circle cx="75" cy="75" r="54" stroke="url(#plg)" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="${circ * f / 100} ${circ}" transform="rotate(-90 75 75)"/><text x="75" y="82" text-anchor="middle" fill="#fff" font-size="30" font-weight="800">${st.fin == null ? "–" : st.fin}</text></svg>
+    <div style="font-weight:700;font-size:16px">${plcGelar(st.fin)}</div></div>
+    <svg viewBox="0 0 240 240" style="width:100%;max-width:320px;display:block;margin:6px auto">${[25, 50, 75, 100].map(v => `<polygon points="${poly(v)}" fill="none" stroke="#ffffff30"/>`).join("")}${ax.map((_, i) => `<line x1="${C}" y1="${C}" x2="${pt(i, 100)[0]}" y2="${pt(i, 100)[1]}" stroke="#ffffff25"/>`).join("")}<polygon points="${data}" fill="#a78bfa66" stroke="#c4b5fd" stroke-width="2"/>${ax.map((a, i) => { const p = pt(i, 118); return `<text x="${p[0]}" y="${p[1]}" text-anchor="middle" dominant-baseline="middle" fill="#e0e7ff" font-size="11">${a[0]} ${Math.round(a[1])}</text>`; }).join("")}</svg></div>
+    <div class="card"><h2>Nilai praktek</h2>${st.prak.map(p => `<div style="margin:6px 0"><div class="small">${esc(p.title)} · ${p.score != null ? p.score : p.sent ? "menunggu guru" : "belum"}</div><div class="bar"><div style="width:${p.score || 0}%;background:${p.score == null ? "#9ca3af" : p.score >= batas ? "#16a34a" : "#dc2626"}"></div></div></div>`).join("")}</div>
+    <div class="card"><div class="item" style="border:0;padding:0"><span>Kuis PLC</span><b>${st.kuis != null ? st.kuis : st.quizSent ? "menunggu guru" : "belum"}</b></div><div class="item" style="border:0;padding:0"><span>Latihan selesai</span><b>${st.latDone}/6</b></div><div class="item" style="border:0;padding:0"><span>Praktek terkirim</span><b>${st.sent}/6</b></div></div>
+    <p class="small">Hanya nilai yang sudah diumumkan guru yang tampil di sini.</p>`;
+}
+
+/* ---- Guru ---- */
+async function tPlc() {
+  const ds = await loadAll("users", "plcSub", "plcQuiz", "plcLat"), keys = await plcKeys(), studs = studentsOf(ds);
+  let viewer = "";
+  if (S.plv && S.pl) { const sub = ds.plcSub.find(x => x.uid === S.plv.uid && x.tid === S.plv.tid), t = plcTask(S.plv.tid);
+    viewer = `<div class="card" style="border:2px solid #4f46e5"><div class="item" style="border:0;padding:0"><b>${esc(S.plv.name)} · ${esc(t.title)}</b><button class="alt" data-act="plvclose" style="padding:4px 10px">Tutup</button></div><div class="small">Dikirim ${plcDt(sub && sub.at)} · nilai ${sub && sub.score != null ? sub.score + (sub.pub ? " (diumumkan)" : " (belum diumumkan)") : "belum dihitung"}</div><button class="alt" data-act="plreset" style="margin-top:6px;padding:6px 10px">Hapus kiriman (murid boleh kirim ulang)</button></div>` + plcEditorHtml(S.pl);
+  }
+  const noScore = ds.plcSub.filter(x => x.score == null).length + ds.plcQuiz.filter(x => x.score == null).length;
+  return `<div class="card"><h2>🔌 PLC</h2><p class="small">Nilai resmi dihitung ulang di HP-mu dari program yang dikirim murid dan jawaban kuis (kunci hanya bisa dibaca guru). Murid hanya melihat nilai setelah kamu umumkan.</p>
+    <div class="item" style="border:0;padding:0"><span>Kunci jawaban kuis</span><b style="color:${keys ? "#16a34a" : "#dc2626"}">${keys ? "terpasang" : "belum dipasang"}</b></div>
+    <input type="file" id="pkfile" accept=".json,.txt"><button class="alt" data-act="pkimp">Pasang kunci dari file kunci_plc.json</button><p class="small">Jangan upload file kunci ke GitHub atau bagikan ke murid.</p></div>
+    ${viewer}
+    <div class="card"><div style="display:flex;gap:6px;flex-wrap:wrap"><button data-act="plcalc">Hitung semua nilai${noScore ? " (" + noScore + " belum)" : ""}</button><button class="green" data-act="plpub" data-v="1">Umumkan ke murid</button><button class="alt" data-act="plpub" data-v="0">Tarik pengumuman</button></div></div>
+    <h2>Murid</h2>${studs.map(s => { const st = plcStat(s.id, ds, false), chip = p => p.sent ? `<button class="alt" data-act="plview" data-u="${s.id}" data-t="${p.id}" style="padding:3px 8px;margin:2px">${p.id} ${p.score != null ? p.score : "?"}</button>` : `<span class="small" style="margin:2px">${p.id} –</span>`;
+      return `<div class="card"><div class="item" style="border:0;padding:0"><b>${esc(s.name)}</b><span><b>${st.fin == null ? "–" : st.fin}</b></span></div><div class="small">Latihan ${st.latDone}/6 · Kuis ${st.quizSent ? (st.kuis != null ? st.kuis : "?") + ' <button class="alt" data-act="pqreset" data-u="' + s.id + '" style="padding:1px 6px">↺</button>' : "–"}</div><div>${st.prak.map(chip).join("")}</div></div>`; }).join("") || '<p class="small">Belum ada murid.</p>'}
+    <details class="card"><summary><b>Materi PLC (untuk guru)</b></summary>${plcMatHtml()}</details>`;
+}
+A.pkimp = async () => {
+  const f = $i("pkfile").files[0]; if (!f) return alert("Pilih file kunci_plc.json dulu."); let j; try { j = JSON.parse(await f.text()); } catch (e) { return alert("File tidak bisa dibaca."); }
+  const k = j && j.kuis1; if (!Array.isArray(k) || k.length !== PLC_QZ.length || k.some(x => !(x >= 0 && x <= 3))) return alert("Isi file tidak cocok dengan soal.");
+  await setDoc(doc(db, "plcKeys", "kuis1"), {k, at: serverTimestamp()}); toast("Kunci terpasang"); render();
+};
+A.plcalc = async () => {
+  const keys = await plcKeys(), ds = await loadAll("plcSub", "plcQuiz"); let n = 0, skip = 0;
+  for (const s of ds.plcSub) { const t = plcTask(s.tid), p = plcClean(s.prog); if (!t || !p) continue; const g = plcGrade(p, t); await updateDoc(doc(db, "plcSub", s.id), {score: g.score, pass: g.pass, tot: g.tot, cAt: serverTimestamp()}); n++; }
+  for (const q of ds.plcQuiz) { if (!keys) { skip++; continue; } const ok = PLC_QZ.reduce((a, _, i) => a + ((q.ans || [])[i] === keys[i] ? 1 : 0), 0); await updateDoc(doc(db, "plcQuiz", q.id), {score: Math.round(ok / PLC_QZ.length * 100), cAt: serverTimestamp()}); n++; }
+  inval("plcSub", "plcQuiz"); toast(n + " nilai dihitung" + (skip ? ", " + skip + " kuis dilewati (kunci belum dipasang)" : "")); const y = window.scrollY; await render(); window.scrollTo(0, y);
+};
+A.plpub = async el => {
+  const v = el.dataset.v === "1", ds = await loadAll("plcSub", "plcQuiz"); let n = 0;
+  if (v && !confirm("Umumkan semua nilai PLC yang sudah dihitung ke murid?")) return;
+  for (const [c, list] of [["plcSub", ds.plcSub], ["plcQuiz", ds.plcQuiz]]) for (const x of list) if (x.score != null && (x.pub === true) !== v) { await updateDoc(doc(db, c, x.id), {pub: v}); n++; }
+  inval("plcSub", "plcQuiz"); toast(n + (v ? " nilai diumumkan" : " nilai ditarik")); render();
+};
+A.plview = async el => {
+  plcStop(); const sub = (await load("plcSub")).find(x => x.uid === el.dataset.u && x.tid === el.dataset.t), p = sub && plcClean(sub.prog); if (!p) return alert("Program tidak bisa dibaca.");
+  const u = (await load("users")).find(x => x.id === el.dataset.u) || {}; S.plv = {uid: el.dataset.u, tid: el.dataset.t, name: u.name || ""};
+  S.pl = {tid: el.dataset.t, prog: p, st: plcNew(plcTask(el.dataset.t)), sel: null, res: null, run: false, ro: true}; render();
+};
+A.plvclose = () => { plcStop(); S.plv = null; S.pl = null; render(); };
+A.plreset = async () => { if (!S.plv || !confirm("Hapus kiriman ini? Murid bisa mengirim ulang.")) return; await deleteDoc(doc(db, "plcSub", S.plv.uid + "_" + S.plv.tid)); inval("plcSub"); plcStop(); S.plv = null; S.pl = null; render(); };
+A.pqreset = async el => { if (!confirm("Reset kuis murid ini? Dia bisa mengerjakan ulang.")) return; await deleteDoc(doc(db, "plcQuiz", el.dataset.u + "_kuis1")); inval("plcQuiz"); render(); };
+
 /* =================== GURU =================== */
-const TABS = [["home", "🏠 Beranda"], ["rekap", "📊 Rekap"], ["indikator", "📈 Indikator"], ["nilai", "🧮 Nilai"], ["absensi", "📍 Absensi"], ["soal", "📝 Soal"], ["praktek", "🎬 Praktek"], ["tugas", "📚 Tugas"], ["logbook", "📒 Logbook"], ["kompetensi", "✅ Kompetensi"], ["ujikom", "🎓 Ujikom"], ["paket", "🧪 Paket Simulasi"], ["simprak", "🛠 Sim. Praktek (awal)"], ["jadwal", "🗓 Jadwal"], ["info", "📢 Info & Backup"]];
+const TABS = [["home", "🏠 Beranda"], ["rekap", "📊 Rekap"], ["indikator", "📈 Indikator"], ["nilai", "🧮 Nilai"], ["plc", "🔌 PLC"], ["absensi", "📍 Absensi"], ["soal", "📝 Soal"], ["praktek", "🎬 Praktek"], ["tugas", "📚 Tugas"], ["logbook", "📒 Logbook"], ["kompetensi", "✅ Kompetensi"], ["ujikom", "🎓 Ujikom"], ["paket", "🧪 Paket Simulasi"], ["simprak", "🛠 Sim. Praktek (awal)"], ["jadwal", "🗓 Jadwal"], ["info", "📢 Info & Backup"]];
 async function teacherRender() {
   loading("TSM27 · Guru");
   if (S.tab === "rekap" && S.profUid) S.tab = "detail";
-  const tabs = {home: tHome, rekap: tRekap, detail: tDetail, absensi: tAbsensi, soal: tSoal, praktek: tPraktek, tugas: tTugas, logbook: tLogbook, kompetensi: tKomp, ujikom: tUjikom, simprak: tSimPrak, paket: tPaket, indikator: tIndikator, nilai: tNilai, jadwal: tJadwal, info: tInfo};
+  const tabs = {home: tHome, rekap: tRekap, detail: tDetail, absensi: tAbsensi, soal: tSoal, praktek: tPraktek, tugas: tTugas, logbook: tLogbook, kompetensi: tKomp, ujikom: tUjikom, simprak: tSimPrak, paket: tPaket, indikator: tIndikator, plc: tPlc, nilai: tNilai, jadwal: tJadwal, info: tInfo};
   const html = await tabs[S.tab || "home"]();
   shell("TSM27 · Guru", `<div class="tabs noprint">${TABS.map(([k, l]) => `<button data-act="tab" data-t="${k}" class="${(S.tab === k || (S.tab === "detail" && k === "rekap")) ? "on" : ""}">${l}</button>`).join("")}</div>${html}`);
 }
@@ -2401,7 +2782,7 @@ A.indsave = async () => {
 };
 /* =================== NILAI RAPOR (khusus guru): harian, job, ujian, sikap, remedial, nilai akhir =================== */
 const MAPEL = {mesin: "Pemeliharaan Mesin Sepeda Motor", listrik: "Pemeliharaan Kelistrikan Sepeda Motor", umum: "Umum"};
-const NDEF = {pub: {}, cols: [], w: {harian: 40, pts: 20, pas: 20, pat: 20}, wP: 40, wK: 40, wS: 10, wH: 10, batas: 78, capRemed: true, incTugas: true, incPrak: true, incLab: true};
+const NDEF = {pub: {}, cols: [], w: {harian: 40, pts: 20, pas: 20, pat: 20}, wP: 40, wK: 40, wS: 10, wH: 10, batas: 78, capRemed: true, incTugas: true, incPrak: true, incLab: true, incPlc: false};
 const MAPS = [["mesin", "PMSM"], ["listrik", "PKSM"]];
 const MAPS_FULL = {mesin: "PMSM · Pemeliharaan Mesin Sepeda Motor", listrik: "PKSM · Pemeliharaan Kelistrikan Sepeda Motor"};
 const FLAT = ["pts", "ptsRem", "pas", "pasRem", "pat", "patRem", "sikap"];
@@ -2429,8 +2810,9 @@ function parts(uid, g, ds, cfg, m, gate) {
   const prk = cfg.incPrak ? [(!gate || (sp && sp.published === true)) ? spAvg(sp) : null, ...ds.pracScores.filter(r => r.uid === uid && (!gate || r.published === true)).map(r => { const p = ds.packs.find(x => x.id === r.packId); return p && inMapel(p.mapel, m) ? spAvg(r, jobsOf(p)) : null; })] : [];
   const vid = nMean((ds.practice || []).filter(r => r.uid === uid && r.score != null && inMapel(r.mapel, m)).map(r => +r.score));
   const labs = cfg.incLab && m === "listrik" ? labAvg(uid, ds) : null;
+  const plcv = cfg.incPlc && m === "listrik" ? plcAvg(uid, ds, gate) : null;
   const sim = nMean(prk);
-  return {NH, K: nMean([...jobs, ...prk, vid, labs]), Kx: nMean([...jobs, ...prk, vid]), lab: labs, det: {job: r1(nMean(jobs)), sim: r1(sim), vid: r1(vid), ...(m === "listrik" ? {lab: r1(labs)} : {})}};
+  return {NH, K: nMean([...jobs, ...prk, vid, labs, plcv]), Kx: nMean([...jobs, ...prk, vid]), lab: labs, det: {job: r1(nMean(jobs)), sim: r1(sim), vid: r1(vid), ...(m === "listrik" ? {lab: r1(labs)} : {})}};
 }
 /* Grafik perkembangan: nilai, keaktifan, sikap, keterampilan per mata pelajaran. gate=true -> hanya komponen yang sudah diumumkan (untuk murid) */
 function progOf(uid, ds, cfg, hadir, g, gate) {
@@ -2473,7 +2855,7 @@ function nilaiOf(uid, g, ds, cfg, hadir, m) {
   return {NH: r1(NH), K: r1(K), PTS: r1(PTS), PAS: r1(PAS), PAT: r1(PAT), P: r1(P), partial: partialP || P == null || K == null || sikap == null, sikap, hadir: hadir ?? null, rapor: r1(rapor)};
 }
 async function tNilai() {
-  const ds = await loadAll("users", "taskSubs", "simPrak", "packs", "pracScores", "grades", "remedReq", "labResults", "assignments", "practice", "simKel", "remedPkg", "remedSub", "remedTok");
+  const ds = await loadAll("users", "taskSubs", "simPrak", "packs", "pracScores", "grades", "remedReq", "labResults", "assignments", "practice", "simKel", "remedPkg", "remedSub", "remedTok", "plcSub", "plcQuiz");
   const skOpen = !!((await getSet("simkel")) || {}).open;
   const cfg = await nCfg(), studs = studentsOf(ds), gm = Object.fromEntries(ds.grades.map(g => [g.id, g]));
   const v = S.nv || "input", nvb = (k, l) => `<button data-act="nv" data-v="${k}" class="${v === k ? "" : "alt"}" style="padding:8px 10px">${l}</button>`;
@@ -2525,6 +2907,7 @@ async function tNilai() {
     <div class="card"><h2>Rumus & bobot</h2><p class="small">P = harian+tugas (${cfg.w.harian}%), PTS (${cfg.w.pts}%), PAS (${cfg.w.pas}%), PAT (${cfg.w.pat}%). K = rata-rata kolom Job, video praktek${cfg.incPrak ? ", simulasi praktek" : ""}${cfg.incLab ? ", dan Lab (khusus PKSM)" : ""}. Bobot sama untuk PMSM dan PKSM. Nilai rapor = P (${cfg.wP}%), K (${cfg.wK}%), Sikap (${cfg.wS}%), dan Kehadiran (${cfg.wH}%). Kehadiran = persen hadir dari tab Absensi sejak tanggal mulai di pengaturan Indikator. Bobot 0 berarti komponen itu tidak ikut dihitung. Tugas ${cfg.incTugas ? "dari menu Tugas ikut" : "tidak ikut"} dihitung sebagai nilai harian. Ujian yang belum diisi (mis. PAT di semester 1) tidak dihitung dan bobot lainnya menyesuaikan. Bobot di bawah bisa kamu ubah sesuai aturan sekolah, jumlahnya tidak harus 100.</p>
       <div class="row2">${f("nw1", "Bobot harian+tugas", cfg.w.harian)}${f("nw2", "Bobot PTS", cfg.w.pts)}</div><div class="row2">${f("nw4", "Bobot PAS", cfg.w.pas)}${f("nw3", "Bobot PAT", cfg.w.pat)}</div><div class="row2">${f("nwb", "Batas nilai", cfg.batas)}<span></span></div><div class="row2">${f("nwp", "Bobot P di rapor", cfg.wP)}${f("nwk", "Bobot K di rapor", cfg.wK)}</div><div class="row2">${f("nws", "Bobot sikap di rapor", cfg.wS)}${f("nwh", "Bobot kehadiran di rapor", cfg.wH)}</div>
       <label><input type="checkbox" id="nwt" ${cfg.incTugas ? "checked" : ""} style="width:auto"> Nilai tugas (menu Tugas) ikut dihitung harian</label>
+      <label><input type="checkbox" id="nwp" ${cfg.incPlc ? "checked" : ""} style="width:auto"> Nilai PLC (resmi, yang sudah diumumkan) ikut dihitung keterampilan (K) PKSM</label>
       <label><input type="checkbox" id="nwl" ${cfg.incLab ? "checked" : ""} style="width:auto"> Lab Kelistrikan (simulasi) ikut dihitung keterampilan (K) dan grafik kelistrikan</label>
       <label><input type="checkbox" id="nwr" ${cfg.incPrak ? "checked" : ""} style="width:auto"> Simulasi praktek ikut dihitung keterampilan (K)</label>
       <label><input type="checkbox" id="nwc" ${cfg.capRemed ? "checked" : ""} style="width:auto"> Nilai remed paling tinggi sama dengan batas nilai</label>
@@ -2565,7 +2948,7 @@ A.nusave = async () => {
   await syncPub();
 };
 async function syncPub() {
-  const cfg = await nCfg(), ds = await loadAll("users", "grades", "taskSubs", "simPrak", "packs", "pracScores", "questions", "submissions", "assignments", "labResults", "practice", "simKel"), gm = Object.fromEntries(ds.grades.map(g => [g.id, g]));
+  const cfg = await nCfg(), ds = await loadAll("users", "grades", "taskSubs", "simPrak", "packs", "pracScores", "questions", "submissions", "assignments", "labResults", "practice", "simKel", "plcSub", "plcQuiz"), gm = Object.fromEntries(ds.grades.map(g => [g.id, g]));
   const hm = (Object.keys(cfg.pub).some(k => cfg.pub[k] && /^akhir_/.test(k)) || cfg.pub.prog) ? await nHadirMap(studentsOf(ds).map(s => s.id)) : {};
   for (const s of studentsOf(ds)) {
     const g = gm[s.id] || {}, d = {uid: s.id, batas: cfg.batas, capRemed: cfg.capRemed !== false}; let any = false;
@@ -2596,7 +2979,7 @@ A.nwsave = async () => {
   const nv = {harian: g("nw1"), pts: g("nw2"), pas: g("nw4"), pat: g("nw3")}, wP = g("nwp"), wK = g("nwk"), wS = g("nws"), wH = g("nwh"), batas = g("nwb");
   if ([...Object.values(nv), wP, wK, wS, wH, batas].some(x => isNaN(x) || x < 0 || x > 100) || batas === 0) return alert("Semua angka harus 0-100.");
   if (wP + wK + wS + wH === 0 || nv.harian + nv.pts + nv.pas + nv.pat === 0) return alert("Jumlah bobot tidak boleh 0.");
-  Object.assign(cfg, {w: nv, wP, wK, wS, wH, batas, incTugas: $i("nwt").checked, incPrak: $i("nwr").checked, incLab: $i("nwl").checked, capRemed: $i("nwc").checked}); await nSaveCfg(cfg); if (Object.keys(cfg.pub).some(k => cfg.pub[k])) await syncPub(); toast("Bobot tersimpan"); render();
+  Object.assign(cfg, {w: nv, wP, wK, wS, wH, batas, incTugas: $i("nwt").checked, incPrak: $i("nwr").checked, incLab: $i("nwl").checked, incPlc: $i("nwp").checked, capRemed: $i("nwc").checked}); await nSaveCfg(cfg); if (Object.keys(cfg.pub).some(k => cfg.pub[k])) await syncPub(); toast("Bobot tersimpan"); render();
 };
 
 </script>
