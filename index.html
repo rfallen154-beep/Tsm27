@@ -204,7 +204,7 @@ const SRC = {
   taskSubs: () => isTeacher ? collection(db, "taskSubs") : ownQ("taskSubs"),
   simResults: () => isTeacher ? collection(db, "simResults") : ownQ("simResults"),
   attendance: () => ownQ("attendance"),
-  labResults: () => isTeacher ? collection(db, "labResults") : ownQ("labResults"), simKel: () => isTeacher ? collection(db, "simKel") : ownQ("simKel"), grades: () => collection(db, "grades"), nilaiPub: () => collection(db, "nilaiPub"), remedReq: () => isTeacher ? collection(db, "remedReq") : ownQ("remedReq")
+  labResults: () => isTeacher ? collection(db, "labResults") : ownQ("labResults"), simKel: () => isTeacher ? collection(db, "simKel") : ownQ("simKel"), grades: () => collection(db, "grades"), nilaiPub: () => collection(db, "nilaiPub"), remedPkg: () => collection(db, "remedPkg"), remedTok: () => collection(db, "remedTok"), remedSub: () => isTeacher ? collection(db, "remedSub") : ownQ("remedSub"), remedReq: () => isTeacher ? collection(db, "remedReq") : ownQ("remedReq")
 };
 const load = async (n, force) => {
   if (n === "simPrak" && !isTeacher) { if (force || !cache[n]) { try { const d = await getDoc(doc(db, "simPrak", me.uid)); cache[n] = d.exists() ? [{id: d.id, ...d.data()}] : []; } catch (e) { cache[n] = []; } } return cache[n]; }
@@ -440,7 +440,7 @@ onAuthStateChanged(auth, async user => {
 const sNav = () => `<div class="nav">${[["home", "🏠", "Beranda"], ["soal", "📝", "Soal"], ["tugas", "📚", "Tugas"], ["absen", "📍", "Absen"], ["profil", "👤", "Profil"]]
   .map(([k, i, l]) => `<button data-act="go" data-p="${k}" class="${S.page === k ? "on" : ""}"><span>${i}</span>${l}</button>`).join("")}</div>`;
 const backBtn = () => `<button class="alt" data-act="go" data-p="home" style="margin-bottom:10px">← Beranda</button>`;
-A.go = el => { if (S.sk && S.sk.part !== "done" && el.dataset.p !== "simkel") return toast("Selesaikan simulasi dulu"); if (S.sk && S.sk.part === "done") S.sk = null; if (el.dataset.p === "lab") { S.lab = null; S.ts = null; S.kq = null; } if (S.exam && S.exam.phase === "run" && el.dataset.p !== "simulasi" && el.dataset.p !== "ujian") return toast("Selesaikan ujian dulu"); S.page = el.dataset.p; window.scrollTo(0, 0); render(); };
+A.go = el => { if (S.rq && el.dataset.p !== "remed") return toast("Selesaikan kuis remedial dulu"); if (S.sk && S.sk.part !== "done" && el.dataset.p !== "simkel") return toast("Selesaikan simulasi dulu"); if (S.sk && S.sk.part === "done") S.sk = null; if (el.dataset.p === "lab") { S.lab = null; S.ts = null; S.kq = null; } if (S.exam && S.exam.phase === "run" && el.dataset.p !== "simulasi" && el.dataset.p !== "ujian") return toast("Selesaikan ujian dulu"); S.page = el.dataset.p; window.scrollTo(0, 0); render(); };
 
 async function studentRender() {
   loading("TSM27");
@@ -455,7 +455,7 @@ const ring = (pct, label) => { const r = 26, c = 2 * Math.PI * r; return `<svg w
 
 /* ---- Beranda ---- */
 async function pHome(prof) {
-  const ds = await loadAll("questions", "submissions", "units", "competency", "announcements", "assignments", "taskSubs", "schedule", "attendance", "simResults", "ujikom", "notes", "simPrak", "practice", "packs", "pracScores", "nilaiPub", "labResults", "simKel");
+  const ds = await loadAll("questions", "submissions", "units", "competency", "announcements", "assignments", "taskSubs", "schedule", "attendance", "simResults", "ujikom", "notes", "simPrak", "practice", "packs", "pracScores", "nilaiPub", "labResults", "simKel", "remedPkg", "remedReq");
   await ensureKeys([...ds.submissions.map(s => s.qid), ...ds.simResults.filter(r => r.score == null).flatMap(r => r.qids || [])]);
   const exam = await getSet("exam");
   const t = today(), xpT = xpFor(me.uid, ds), tot = totalXpOf(ds), ready = tot ? Math.round(xpT / tot * 100) : 0, px = praktekXp(me.uid, ds), xp = xpT + px.got;
@@ -483,6 +483,7 @@ async function pHome(prof) {
     <div class="card" style="border-left:5px solid #f59e0b;background:#fffbeb"><div class="small" style="color:#92400e">✨ Semangat hari ini</div><div style="font-size:15px;margin-top:4px;font-style:italic;color:#1f2937">“${esc(qt)}”</div></div>
     ${ds.ujikom[0] ? `<div class="card" style="text-align:center;border:2px solid ${ds.ujikom[0].result === "lulus" ? "#16a34a" : "#dc2626"}"><div class="small">Hasil Uji Kompetensi</div><div style="font-size:26px;font-weight:800;color:${ds.ujikom[0].result === "lulus" ? "#16a34a" : "#dc2626"}">${ds.ujikom[0].result === "lulus" ? "🎉 KOMPETEN / LULUS" : "BELUM LULUS"}</div>${ds.ujikom[0].note ? `<div class="small">${esc(ds.ujikom[0].note)}</div>` : ""}</div>` : ""}
     ${ds.notes.length ? `<div class="card" style="border-left:5px solid #7c3aed"><h2>💬 Catatan dari guru</h2>${[...ds.notes].sort((a, b) => tsOf(b.at) - tsOf(a.at)).slice(0, 5).map(n => `<div class="item"><span>${esc(n.text)}<br><span class="small">${tsOf(n.at) ? new Date(tsOf(n.at) * 1000).toLocaleDateString("id-ID") : ""}</span></span></div>`).join("")}</div>` : ""}
+    ${rmHomeCount(ds) ? `<button class="tile" data-act="go" data-p="remed" style="margin-bottom:14px;min-height:0;background:linear-gradient(135deg,#f59e0b,#ef4444)"><span class="ic">📝</span><span>Ada ${rmHomeCount(ds)} paket remedial<br><small>Ketuk untuk mengerjakan</small></span></button>` : ""}
     ${ds.nilaiPub[0] && nilaiSecs(ds.nilaiPub[0]).length ? `<button class="tile" data-act="go" data-p="nilaiujian" style="margin-bottom:14px;min-height:0;background:linear-gradient(135deg,#16a34a,#0d9488)"><span class="ic">📋</span><span>Nilai Ujian<br><small>Nilai dari guru</small></span></button>` : ""}
     ${ds.nilaiPub[0] && ds.nilaiPub[0].prog ? `<button class="tile" data-act="go" data-p="grafik" style="margin-bottom:14px;min-height:0;background:linear-gradient(135deg,#6366f1,#ec4899)"><span class="ic">📈</span><span>Grafik Perkembanganku<br><small>Nilai, keaktifan, sikap, keterampilan</small></span></button>` : ""}
     ${ds.simPrak[0] ? `<button class="tile" data-act="go" data-p="simprak" style="margin-bottom:14px;min-height:0;background:linear-gradient(135deg,#0ea5e9,#4f46e5)"><span class="ic">🛠</span><span>Hasil Simulasi Praktek<br><small>Rata-rata ${spAvg(ds.simPrak[0]) ?? "-"} · ketuk untuk lihat grafik</small></span></button>` : ""}
@@ -723,8 +724,9 @@ async function pNilaiUjian() {
 /* ---- Pengajuan remedial ---- */
 async function pRemed(prof) {
   S.remName = prof.name || "";
-  const ds = await loadAll("remedReq");
-  return backBtn() + `<div class="card"><h2>Ajukan Remedial</h2><p class="small">Tulis penilaian mana yang ingin diperbaiki. Guru yang memutuskan dan membalas di sini.</p>
+  const ds = await loadAll("remedReq", "remedPkg", "remedSub", "nilaiPub");
+  if (S.rq) return rmStudentHtml(ds);
+  return backBtn() + rmStudentHtml(ds) + `<div class="card"><h2>Ajukan Remedial</h2><p class="small">Tulis penilaian mana yang ingin diperbaiki. Guru yang memutuskan dan membalas di sini.</p>
     <input id="rmsub" placeholder="Penilaian, mis. Ulangan 2 atau PTS"><textarea id="rmreason" rows="3" placeholder="Alasan (opsional)"></textarea><button data-act="rmsend">Kirim Pengajuan</button></div>
     <h2>Pengajuanku</h2>${[...ds.remedReq].sort((a, b) => tsOf(b.at) - tsOf(a.at)).map(r => `<div class="card"><div class="item" style="border:0;padding:0"><b>${esc(r.subject)}</b>${pill(r.status)}</div>${r.reason ? `<p class="small">${esc(r.reason)}</p>` : ""}${r.reply ? `<p><b>Balasan guru:</b> ${esc(r.reply)}</p>` : ""}${r.status === "menunggu" ? `<button class="alt" data-act="rmdel" data-id="${r.id}">Batalkan</button>` : ""}</div>`).join("") || '<div class="card small">Belum ada pengajuan.</div>'}`;
 }
@@ -1629,6 +1631,229 @@ A.lguide = el => { S.lg = el.dataset.s || "peta"; S.lgFrom = S.page; labStop(); 
 A.lgback = () => { S.page = S.lgFrom || "lab"; try { localStorage.setItem("lgSeen", "1"); } catch (e) {} render().then(labStart); };
 A.lgclose = () => { try { localStorage.setItem("lgSeen", "1"); } catch (e) {} render(); };
 
+/* ===== Paket Remedial (v3.30) ===== */
+const RM_FORM = {A: "Kuis otomatis", B: "Tugas dinilai guru", C: "Remedial praktek", D: "Gabungan kuis + tugas"};
+const RM_EX = {pts: "PTS", pas: "PAS", pat: "PAT"};
+const RM_MAX = 2;
+const rmMap = m => m === "listrik" ? "PKSM" : "PMSM";
+/* Format: [soal, jawaban benar, salah1, salah2, salah3]. Urutan pilihan diacak saat dikerjakan. DRAFT: periksa lagi dengan buku/dinas. */
+const RM_BANK = {
+  mesin: [
+    ["Urutan langkah kerja motor 4 tak yang benar adalah ...", "Isap, kompresi, usaha, buang", "Isap, usaha, kompresi, buang", "Kompresi, isap, buang, usaha", "Buang, usaha, isap, kompresi"],
+    ["Pada langkah usaha motor 4 tak, posisi katup isap dan katup buang adalah ...", "Keduanya tertutup", "Keduanya terbuka", "Isap terbuka, buang tertutup", "Isap tertutup, buang terbuka"],
+    ["Untuk menyelesaikan satu siklus 4 tak, poros engkol berputar ...", "2 putaran (720°)", "1 putaran (360°)", "4 putaran", "Setengah putaran"],
+    ["Perbandingan putaran poros engkol dan poros bubungan (noken as) pada motor 4 tak adalah ...", "2 : 1", "1 : 1", "1 : 2", "4 : 1"],
+    ["Fungsi utama ring kompresi adalah ...", "Mencegah kebocoran kompresi dan memindahkan panas piston ke dinding silinder", "Mengikis oli berlebih di dinding silinder", "Menyalurkan oli ke kepala silinder", "Menghubungkan piston dengan batang piston"],
+    ["Fungsi ring oli adalah ...", "Mengikis oli berlebih dari dinding silinder", "Menahan tekanan kompresi", "Mendinginkan busi", "Menyaring oli"],
+    ["Alat untuk mengukur celah katup adalah ...", "Feeler gauge (filler gauge)", "Jangka sorong", "Mikrometer luar", "Compression tester"],
+    ["Alat untuk mengukur tekanan kompresi silinder adalah ...", "Compression tester", "Feeler gauge", "Dial indicator", "Tachometer"],
+    ["Alat yang tepat untuk mengukur diameter dalam silinder adalah ...", "Cylinder bore gauge", "Mikrometer luar", "Feeler gauge", "Kunci torsi"],
+    ["Penyetelan celah katup umumnya dilakukan saat piston berada di ...", "TMA akhir langkah kompresi, mesin dingin", "TMB akhir langkah isap, mesin panas", "Sembarang posisi, mesin hidup", "TMB langkah buang, mesin panas"],
+    ["Celah katup yang terlalu rapat dapat menyebabkan ...", "Katup tidak menutup rapat sehingga kompresi bocor dan katup mudah terbakar", "Bunyi klotok keras pada putaran rendah saja", "Oli cepat habis", "Busi cepat basah"],
+    ["Celah elektroda busi pada sepeda motor umumnya sekitar ...", "0,6 – 0,8 mm", "3 – 4 mm", "0,05 mm", "1,5 – 2 mm"],
+    ["Elektroda busi yang normal biasanya berwarna ...", "Cokelat muda (abu-abu kecokelatan)", "Hitam basah berminyak", "Putih mengkilap seperti terbakar", "Merah menyala"],
+    ["Busi basah dan hitam berarti ...", "Campuran terlalu kaya atau ada oli masuk ruang bakar", "Campuran terlalu kurus", "Busi bekerja sempurna", "Mesin terlalu panas"],
+    ["Busi dingin dibanding busi panas ...", "Melepas panas lebih cepat", "Menahan panas lebih lama", "Tidak berbeda sama sekali", "Hanya dipakai untuk motor 2 tak"],
+    ["Angka 20W pada oli SAE 20W-50 menunjukkan ...", "Kekentalan pada suhu rendah", "Kekentalan pada suhu tinggi", "Jumlah aditif", "Daya tahan oli dalam bulan"],
+    ["Berikut ini yang BUKAN fungsi oli mesin adalah ...", "Menghasilkan percikan api", "Melumasi", "Mendinginkan", "Membersihkan kotoran"],
+    ["Perbandingan kompresi adalah ...", "Volume total silinder dibanding volume ruang bakar", "Volume ruang bakar dibanding volume langkah", "Tekanan akhir dibanding tekanan awal oli", "Diameter silinder dibanding langkah piston"],
+    ["Fungsi karburator adalah ...", "Mencampur bensin dan udara dengan perbandingan yang sesuai", "Menyaring udara masuk", "Menaikkan tekanan bensin", "Menyalakan busi"],
+    ["Perbandingan campuran udara dan bensin ideal (teoritis) kira-kira ...", "14,7 : 1", "1 : 14,7", "5 : 1", "30 : 1"],
+    ["Saluran pilot jet (slow jet) pada karburator melayani ...", "Putaran stasioner dan rendah", "Putaran tinggi", "Pengisian pelampung", "Pendinginan karburator"],
+    ["Main jet pada karburator terutama bekerja pada ...", "Bukaan gas besar (putaran tinggi)", "Putaran stasioner", "Saat mesin mati", "Saat choke ditutup penuh saja"],
+    ["Pelampung (float) dan katup jarum berfungsi ...", "Menjaga tinggi bensin di ruang pelampung", "Menyaring bensin", "Menambah tekanan udara", "Mengatur putaran stasioner"],
+    ["Filter udara yang sangat kotor cenderung membuat campuran ...", "Terlalu kaya", "Terlalu kurus", "Tetap ideal", "Tidak berpengaruh"],
+    ["Gejala campuran terlalu kurus adalah ...", "Mesin cepat panas dan brebet", "Knalpot berasap hitam pekat", "Busi basah oleh bensin", "Bensin sangat boros"],
+    ["Fungsi kopling adalah ...", "Memutus dan menghubungkan putaran mesin ke transmisi", "Menaikkan putaran mesin", "Mengatur campuran bensin", "Menyimpan oli"],
+    ["Titik Mati Atas (TMA) adalah ...", "Posisi tertinggi piston di dalam silinder", "Posisi terendah piston", "Posisi katup terbuka penuh", "Posisi busi memercik"],
+    ["Cara mengencangkan baut kepala silinder yang benar adalah ...", "Bersilang bertahap dengan kunci torsi sesuai spesifikasi", "Dari baut paling kiri ke kanan sekeras mungkin", "Cukup dengan kunci biasa sampai kencang", "Satu baut dikencangkan penuh dulu"],
+    ["Fungsi paking (gasket) adalah ...", "Menyekat sambungan agar tidak bocor", "Menambah putaran mesin", "Mengurangi gesekan piston", "Menyaring oli"],
+    ["Satuan momen puntir (torsi) kunci torsi adalah ...", "N·m (Newton meter)", "Volt", "Ohm", "mm"],
+  ],
+  listrik: [
+    ["Rumus hukum Ohm yang benar adalah ...", "V = I × R", "V = I + R", "I = V × R", "R = V × I"],
+    ["Satuan kuat arus listrik adalah ...", "Ampere", "Volt", "Ohm", "Watt"],
+    ["Satuan hambatan listrik adalah ...", "Ohm", "Ampere", "Volt", "Watt"],
+    ["Rumus daya listrik adalah ...", "P = V × I", "P = V / I", "P = I / V", "P = R / V"],
+    ["Pada rangkaian seri, besaran yang sama di setiap komponen adalah ...", "Kuat arus", "Tegangan", "Hambatan", "Daya"],
+    ["Pada rangkaian paralel, besaran yang sama di setiap cabang adalah ...", "Tegangan", "Kuat arus", "Hambatan", "Daya"],
+    ["Dua hambatan 10 Ω dan 20 Ω disusun seri. Hambatan totalnya adalah ...", "30 Ω", "15 Ω", "6,7 Ω", "200 Ω"],
+    ["Dua hambatan 10 Ω disusun paralel. Hambatan totalnya adalah ...", "5 Ω", "20 Ω", "10 Ω", "100 Ω"],
+    ["Sumber 12 V dipasang pada hambatan 24 Ω. Arus yang mengalir adalah ...", "0,5 A", "2 A", "12 A", "288 A"],
+    ["Lampu 60 W pada tegangan 12 V menarik arus sekitar ...", "5 A", "0,2 A", "72 A", "48 A"],
+    ["Multimeter untuk mengukur tegangan dipasang secara ...", "Paralel dengan komponen", "Seri dengan komponen", "Terputus dari rangkaian", "Dihubungkan ke bodi saja"],
+    ["Multimeter untuk mengukur kuat arus dipasang secara ...", "Seri dengan rangkaian", "Paralel dengan komponen", "Pada komponen yang dilepas dari sumber saja", "Dihubungkan ke bodi saja"],
+    ["Mengukur hambatan komponen dengan ohmmeter harus dilakukan pada kondisi ...", "Komponen tidak teraliri tegangan", "Komponen sedang menyala", "Mesin hidup", "Kunci kontak ON"],
+    ["Tegangan aki 12 V yang sehat dan terisi penuh tanpa beban sekitar ...", "12,6 – 12,8 V", "9 V", "6 V", "24 V"],
+    ["Tegangan pengisian normal pada terminal aki saat mesin hidup putaran sedang-tinggi sekitar ...", "13,5 – 14,5 V", "10 – 11 V", "20 – 24 V", "5 V"],
+    ["Fungsi kiprok (regulator/rectifier) adalah ...", "Menyearahkan arus AC menjadi DC dan mengatur tegangan pengisian", "Menaikkan tegangan menjadi ribuan volt", "Menyalakan lampu sein", "Menghubungkan motor starter"],
+    ["Spul pengisian (alternator) sepeda motor menghasilkan arus ...", "Bolak-balik (AC)", "Searah (DC) murni", "Tidak menghasilkan arus", "Hanya pulsa 5 V"],
+    ["Fungsi relay starter adalah ...", "Menghubungkan arus besar ke motor starter dengan kendali arus kecil dari tombol", "Menyearahkan arus", "Menaikkan tegangan pengapian", "Mengatur kedip sein"],
+    ["Sekering sering putus berulang, tindakan yang benar adalah ...", "Cari penyebab korsleting atau beban berlebih", "Ganti dengan kawat", "Ganti sekering ampere jauh lebih besar", "Biarkan saja"],
+    ["Korsleting adalah ...", "Hubungan arus langsung dengan hambatan sangat kecil sehingga arus sangat besar", "Rangkaian terputus", "Tegangan terlalu rendah", "Lampu mati karena bohlam putus"],
+    ["Rangkaian terbuka (open circuit) berarti ...", "Jalur arus terputus sehingga arus tidak mengalir", "Arus mengalir sangat besar", "Tegangan naik", "Komponen bekerja normal"],
+    ["Koil pengapian berfungsi ...", "Menaikkan tegangan rendah menjadi tegangan tinggi untuk busi", "Menurunkan tegangan aki", "Menyearahkan arus", "Menyimpan arus untuk lampu"],
+    ["Pada sistem CDI, energi pengapian disimpan sementara di ...", "Kapasitor", "Resistor", "Relay", "Sekering"],
+    ["Pulser (pick-up coil) berfungsi ...", "Memberi sinyal posisi poros engkol untuk saat pengapian", "Mengisi aki", "Mengatur kedip sein", "Menyalakan lampu rem"],
+    ["Percikan busi terjadi ...", "Sedikit sebelum piston mencapai TMA akhir kompresi", "Tepat saat langkah isap", "Saat langkah buang", "Saat piston di TMB langkah usaha"],
+    ["Flasher pada sistem sein berfungsi ...", "Memutus-hubungkan arus sehingga lampu sein berkedip", "Menaikkan tegangan", "Mengisi aki", "Menyalakan klakson"],
+    ["Lampu sein berkedip lebih cepat dari normal, penyebab yang paling mungkin ...", "Salah satu lampu sein putus atau daya lampu terlalu kecil", "Aki terlalu penuh", "Kiprok rusak total", "Busi kotor"],
+    ["Dioda dalam rangkaian berfungsi ...", "Melewatkan arus hanya satu arah", "Melewatkan arus dua arah sama baik", "Menyimpan muatan besar", "Menaikkan tegangan"],
+    ["Saat melepas kabel aki, terminal yang dilepas lebih dulu adalah ...", "Negatif (−)", "Positif (+)", "Bebas, tidak ada aturan", "Kedua-duanya bersamaan"],
+    ["Cairan yang boleh ditambahkan ke aki basah saat air berkurang adalah ...", "Air destilasi (aquades)", "Air sumur", "Air keran", "Air garam"],
+  ],
+};
+const rmHasReq = (ds, uid) => ds.remedReq.some(r => r.uid === uid && r.status !== "ditolak");
+const rmElig = (d0, p) => { const sec = nilaiSecs(d0 || {}).find(x => x.m === p.mapel), v = sec && sec.d ? sec.d[p.exam] : null; return !(v != null && v >= ((d0 && d0.batas) || 78)); };
+const rmLate = p => !!p.deadline && today() > p.deadline;
+/* Nilai remedial satu murid untuk satu paket. pending = true kalau menunggu nilai guru. */
+function rmScore(p, s) {
+  s = s || {}; const auto = s.best != null ? s.best : 0, wA = p.wA != null ? p.wA : 50;
+  if (p.form === "A") return {val: auto, pending: false};
+  if (p.form === "B") { if (s.tScore != null) return {val: s.tScore, pending: false}; return s.link ? {val: null, pending: true} : {val: 0, pending: false}; }
+  if (p.form === "C") return s.tScore != null ? {val: s.tScore, pending: false} : {val: null, pending: true};
+  const t = s.tScore != null ? s.tScore : (s.link ? null : 0);
+  return t == null ? {val: null, pending: true} : {val: Math.round(auto * wA / 100 + t * (100 - wA) / 100), pending: false};
+}
+const rmDoc = pid => doc(db, "remedSub", me.uid + "_" + pid);
+const rmBase = (s, pid) => ({uid: me.uid, pid, tries: (s && s.tries) || 0, best: s && s.best != null ? s.best : null, link: (s && s.link) || "", note: (s && s.note) || "", tok: (s && s.tok) || ""});
+
+function rmCard(p, s) {
+  s = s || {}; const late = rmLate(p), locked = p.open === false || late, tries = s.tries || 0, hasQ = p.form === "A" || p.form === "D", hasT = p.form === "B" || p.form === "D", r = rmScore(p, s), graded = s.tScore != null;
+  if (!s.tok) return `<div class="card" style="border-left:5px solid #f59e0b"><div class="item" style="border:0;padding:0"><b>${esc(p.title)}</b><span class="small">${rmMap(p.mapel)} ${RM_EX[p.exam]}</span></div><div class="small">${RM_FORM[p.form]}${p.deadline ? " · tenggat " + esc(p.deadline) : ""}${locked ? " · <b>ditutup</b>" : ""}</div>${locked ? "" : `<p class="small">Paket terkunci. Masukkan token dari guru untuk membuka.</p><input id="rk_${p.id}" placeholder="Token dari guru" autocapitalize="off" autocomplete="off"><button data-act="rmtok" data-id="${p.id}">Buka paket</button>`}</div>`;
+  let h = `<div class="card" style="border-left:5px solid ${locked ? "#9ca3af" : "#f59e0b"}"><div class="item" style="border:0;padding:0"><b>${esc(p.title)}</b><span class="small">${rmMap(p.mapel)} ${RM_EX[p.exam]}</span></div>
+    <div class="small">${RM_FORM[p.form]}${p.deadline ? " · tenggat " + esc(p.deadline) : ""}${locked ? " · <b>ditutup</b>" : ""}</div>${p.instr ? `<p class="small">${esc(p.instr)}</p>` : ""}`;
+  if (hasQ) h += `<div style="margin-top:6px">Kuis: percobaan <b>${tries}/${RM_MAX}</b> · nilai terbaik <b>${s.best != null ? s.best : "-"}</b></div>` + (!locked && tries < RM_MAX && !graded ? `<button data-act="rqstart" data-id="${p.id}" style="margin-top:6px">Mulai kuis (percobaan ke-${tries + 1})</button><div class="small">Soal diacak tiap percobaan. Nilai terbaik yang dipakai.</div>` : "");
+  if (hasT) h += s.link ? `<div style="margin-top:6px">Tugas terkirim: <a href="${esc(s.link)}" target="_blank" rel="noopener">buka link</a></div>` : "";
+  if (hasT && !locked && !graded) h += `<input id="rl_${p.id}" placeholder="Link tugas (https://...)" value="${esc(s.link || "")}" style="margin-top:6px"><input id="rn_${p.id}" placeholder="Catatan (opsional)" value="${esc(s.note || "")}"><button class="alt" data-act="rlsend" data-id="${p.id}">${s.link ? "Kirim ulang tugas" : "Kirim tugas"}</button>`;
+  if (p.form === "C") h += `<p class="small">Remedial praktek dikerjakan langsung di bengkel. Nilai diinput guru.</p>`;
+  if (graded) h += `<div style="margin-top:6px">Nilai dari guru: <b>${s.tScore}</b>${s.fb ? `<br><span class="small">${esc(s.fb)}</span>` : ""}</div>`;
+  if (!r.pending && (p.form === "A" || graded || locked)) h += `<div style="margin-top:6px;font-size:18px">Hasil remedial: <b>${r.val}</b></div>${locked && r.val === 0 ? `<div class="small">Belum mengumpulkan, jadi dinilai 0. Nilai ujian awalmu tidak berkurang.</div>` : ""}`;
+  else if (r.pending) h += `<div class="small" style="margin-top:6px">Menunggu penilaian guru.</div>`;
+  if (p.applied) h += `<div class="small">✔ Sudah dimasukkan ke kolom Remed di Nilai Ujian.</div>`;
+  return h + `</div>`;
+}
+function rqView() {
+  const r = S.rq;
+  return `<div class="card"><h2>${esc(r.title)}</h2><p class="small">Percobaan ke-${r.n} dari ${RM_MAX}. Jangan pindah halaman sebelum klik <b>Kirim jawaban</b>, kalau keluar percobaan ini hangus.</p></div>` +
+    r.qs.map((q, i) => `<div class="card"><b>${i + 1}. ${esc(q.q)}</b>${q.opts.map((o, j) => `<label class="item" style="display:flex;gap:8px;align-items:flex-start;border:0;padding:6px 0"><input type="radio" name="rq${i}" value="${j}" style="width:auto;margin-top:3px"><span>${esc(o.x)}</span></label>`).join("")}</div>`).join("") +
+    `<button data-act="rqsend" style="margin-bottom:20px">Kirim jawaban</button>`;
+}
+function rqDoneView() {
+  const d = S.rqDone;
+  return `<div class="card" style="text-align:center;border:2px solid ${d.score >= 78 ? "#16a34a" : "#f59e0b"}"><div class="small">${esc(d.title)}</div><div style="font-size:48px;font-weight:800">${d.score}</div><div class="small">${d.ok} benar dari ${d.n} soal</div></div>
+    ${d.wrong.length ? `<div class="card"><h2>Yang masih salah</h2>${d.wrong.map(w => `<div class="item" style="display:block"><b>${esc(w.q)}</b><br><span class="small">Jawaban benar: ${esc(w.a)}</span></div>`).join("")}</div>` : '<div class="card">Semua benar. Mantap!</div>'}
+    <button data-act="rqclose">Oke</button>`;
+}
+A.rqclose = () => { S.rqDone = null; render(); };
+A.rqstart = async el => {
+  const p = (await load("remedPkg")).find(x => x.id === el.dataset.id); if (!p) return;
+  if (p.open === false || rmLate(p)) return alert("Paket sudah ditutup.");
+  const s = (await load("remedSub")).find(x => x.pid === p.id) || null, t = (s && s.tries) || 0;
+  if (!s || !s.tok) return alert("Buka paket dengan token dulu.");
+  if (t >= RM_MAX) return toast("Percobaan habis");
+  if (!confirm("Mulai percobaan ke-" + (t + 1) + " dari " + RM_MAX + "? Percobaan langsung terhitung. Kalau keluar sebelum kirim, percobaan hangus.")) return;
+  const bank = RM_BANK[p.mapel] || [];
+  const qs = shuffle(bank).slice(0, Math.min(p.nq || 10, bank.length)).map(r => ({q: r[0], opts: shuffle(r.slice(1).map((x, i) => ({x, ok: i === 0})))}));
+  await setDoc(rmDoc(p.id), {...rmBase(s, p.id), tries: t + 1, at: serverTimestamp()}, {merge: true});
+  inval("remedSub"); S.rq = {pid: p.id, title: p.title, qs, n: t + 1}; S.rqDone = null; window.scrollTo(0, 0); render();
+};
+A.rqsend = async () => {
+  const r = S.rq; if (!r) return; let ok = 0, miss = 0; const wrong = [];
+  r.qs.forEach((q, i) => { const c = document.querySelector(`input[name="rq${i}"]:checked`); if (!c) miss++; if (c && q.opts[+c.value].ok) ok++; else wrong.push({q: q.q, a: q.opts.find(o => o.ok).x}); });
+  if (miss && !confirm(miss + " soal belum dijawab. Tetap kirim?")) return;
+  const s = (await load("remedSub")).find(x => x.pid === r.pid) || null, score = Math.round(ok / r.qs.length * 100), best = Math.max(score, s && s.best != null ? s.best : 0);
+  await setDoc(rmDoc(r.pid), {...rmBase(s, r.pid), tries: Math.max((s && s.tries) || 0, r.n), best, at: serverTimestamp()}, {merge: true});
+  inval("remedSub"); S.rqDone = {title: r.title, score, ok, n: r.qs.length, wrong}; S.rq = null; window.scrollTo(0, 0); render();
+};
+A.rmtok = async el => {
+  const id = el.dataset.id, tok = val("rk_" + id); if (!tok) return alert("Isi token dulu.");
+  const s = (await load("remedSub")).find(x => x.pid === id) || null;
+  try { await setDoc(rmDoc(id), {...rmBase(s, id), tok, at: serverTimestamp()}, {merge: true}); } catch (e) { return alert("Token salah. Tanyakan lagi ke guru."); }
+  inval("remedSub"); toast("Paket terbuka"); render();
+};
+A.rlsend = async el => {
+  const id = el.dataset.id, link = val("rl_" + id); if (!httpsOk(link)) return alert("Isi link https:// yang valid.");
+  const s = (await load("remedSub")).find(x => x.pid === id) || null;
+  if (!s || !s.tok) return alert("Buka paket dengan token dulu.");
+  await setDoc(rmDoc(id), {...rmBase(s, id), link, note: val("rn_" + id), at: serverTimestamp()}, {merge: true});
+  inval("remedSub"); toast("Tugas terkirim"); render();
+};
+/* Bagian atas halaman Remedial murid */
+function rmStudentHtml(ds) {
+  if (S.rq) return rqView();
+  const d0 = ds.nilaiPub[0], pk = ds.remedPkg.filter(p => rmHasReq(ds, me.uid) && rmElig(d0, p)).sort((a, b) => tsOf(b.at) - tsOf(a.at));
+  return (S.rqDone ? rqDoneView() : "") + `<h2>Paket Remedial</h2>` + (pk.map(p => rmCard(p, ds.remedSub.find(x => x.pid === p.id))).join("") || `<div class="card small">Belum ada paket remedial untukmu. Paket hanya muncul untuk murid yang sudah mengajukan remedial lewat form di bawah, dan dibuka dengan token dari guru.</div>`);
+}
+const rmHomeCount = ds => rmHasReq(ds, me.uid) ? ds.remedPkg.filter(p => p.open !== false && !rmLate(p) && rmElig(ds.nilaiPub[0], p)).length : 0;
+
+/* ---- Guru ---- */
+function tRemedBox(ds, cfg, studs, gm) {
+  const pk = [...ds.remedPkg].sort((a, b) => tsOf(b.at) - tsOf(a.at)), reqU = new Set(ds.remedReq.filter(r => r.status !== "ditolak").map(r => r.uid)), elig = p => studs.filter(s => reqU.has(s.id)).filter(s => { const v = exOf(gm[s.id] || {}, p.mapel)[p.exam]; return v != null && v < cfg.batas; });
+  const sel = (id, opts) => `<select id="${id}">${opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select>`;
+  const cur = S.rpk && pk.find(p => p.id === S.rpk);
+  let h = `<div class="card"><h2>Paket remedial</h2><p class="small">Satu paket untuk semua murid yang nilainya di bawah ${cfg.batas}. Paket hanya terlihat oleh murid yang sudah mengajukan remedial (form Ajukan Remedial) dan baru terbuka setelah murid memasukkan token dari kamu. Soal kuis diambil acak dari bank soal dan diacak lagi tiap percobaan (maks ${RM_MAX}x).</p>
+    <input id="rp_t" placeholder="Judul, mis. Remedial PTS PMSM">
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${sel("rp_m", [["mesin", "PMSM"], ["listrik", "PKSM"]])}${sel("rp_e", [["pts", "PTS"], ["pas", "PAS"], ["pat", "PAT"]])}${sel("rp_f", [["D", "D · Gabungan kuis + tugas"], ["A", "A · Kuis otomatis"], ["B", "B · Tugas dinilai guru"], ["C", "C · Praktek (guru input)"]])}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><label class="small">Jumlah soal kuis<input id="rp_n" type="number" min="5" max="30" value="10"></label><label class="small">Bobot kuis di D (%)<input id="rp_w" type="number" min="0" max="100" value="50"></label><label class="small">Tenggat<input id="rp_d" type="date"></label></div>
+    <input id="rp_k" placeholder="Token untuk membuka paket (kamu yang menentukan, mis. REM-PMSM1)" autocapitalize="off">
+    <textarea id="rp_i" rows="2" placeholder="Instruksi untuk murid (mis. isi tugas apa, kumpul ke mana)"></textarea><button data-act="rpnew">Buat paket</button></div>`;
+  h += pk.map(p => { const n = elig(p).length, subs = ds.remedSub.filter(x => x.pid === p.id).length;
+    return `<div class="card" style="${cur && cur.id === p.id ? "border:2px solid #4f46e5" : ""}"><div class="item" style="border:0;padding:0"><b>${esc(p.title)}</b><span class="small">${rmMap(p.mapel)} ${RM_EX[p.exam]} · ${p.form}</span></div>
+      <div class="small">${n} murid pengaju · ${subs} sudah membuka/mengerjakan · token: <b>${esc((ds.remedTok.find(x => x.id === p.id) || {}).tok || "-")}</b>${p.deadline ? " · tenggat " + esc(p.deadline) : ""}${p.open === false ? " · <b>ditutup</b>" : ""}${p.applied ? " · sudah diterapkan" : ""}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button data-act="rpopen" data-id="${p.id}" style="padding:6px 10px">${cur && cur.id === p.id ? "Tutup rincian" : "Rincian & nilai"}</button><button class="alt" data-act="rptk" data-id="${p.id}" style="padding:6px 10px">Ganti token</button><button class="alt" data-act="rptog" data-id="${p.id}" style="padding:6px 10px">${p.open === false ? "Buka lagi" : "Tutup paket"}</button><button class="alt" data-act="rpdel" data-id="${p.id}" style="padding:6px 10px">Hapus</button></div></div>`; }).join("");
+  if (cur) {
+    const rows = elig(cur), hasQ = cur.form === "A" || cur.form === "D", hasT = cur.form !== "A";
+    h += `<div class="card"><h2>${esc(cur.title)}</h2><p class="small">Nilai remedial: ${cur.form === "A" ? "nilai terbaik kuis" : cur.form === "B" ? "nilai tugas dari kamu" : cur.form === "C" ? "nilai praktek dari kamu" : "kuis " + (cur.wA != null ? cur.wA : 50) + "% + nilai kamu " + (100 - (cur.wA != null ? cur.wA : 50)) + "%"}. Yang belum mengumpulkan = 0. Nilai ujian awal tidak berubah, nilai remed hanya menggantikan kalau lebih tinggi (maks ${cfg.batas} bila batas remed aktif).</p>
+      ${rows.map(s => { const sub = ds.remedSub.find(x => x.uid === s.id && x.pid === cur.id) || {}, e = exOf(gm[s.id] || {}, cur.mapel), r = rmScore(cur, sub);
+        return `<div class="item" style="display:block;padding:8px 0"><b>${esc(s.name)}</b> <span class="small">${RM_EX[cur.exam]} ${e[cur.exam]}${e[cur.exam + "Rem"] != null ? " → remed " + e[cur.exam + "Rem"] : ""}</span>
+          ${hasQ ? `<div class="small">Kuis ${sub.tries || 0}/${RM_MAX} · terbaik ${sub.best != null ? sub.best : "-"}</div>` : ""}${hasT && sub.link ? `<div class="small"><a href="${esc(sub.link)}" target="_blank" rel="noopener">Buka tugas</a>${sub.note ? " · " + esc(sub.note) : ""}</div>` : ""}
+          ${hasT ? `<input id="rt_${s.id}" type="number" min="0" max="100" placeholder="Nilai dari guru (0-100)" value="${sub.tScore != null ? sub.tScore : ""}"><input id="rf_${s.id}" placeholder="Catatan untuk murid" value="${esc(sub.fb || "")}">` : ""}
+          <div class="small">Hasil: <b>${r.pending ? "menunggu nilaimu" : r.val}</b>${!r.pending && !sub.tries && !sub.link && sub.tScore == null ? " (belum mengumpulkan)" : ""}</div></div>`; }).join("") || '<p class="small">Belum ada murid pengaju remedial (nilai di bawah batas).</p>'}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${hasT ? '<button data-act="rpsave">Simpan nilai guru</button>' : ""}<button data-act="rpapply">Terapkan ke kolom Remed</button></div></div>`;
+  }
+  return h;
+}
+A.rpnew = async () => {
+  const title = val("rp_t"); if (!title) return alert("Isi judul paket.");
+  const nq = Math.max(5, Math.min(30, parseInt(val("rp_n")) || 10)), wA = Math.max(0, Math.min(100, parseInt(val("rp_w")) || 50));
+  const tok = val("rp_k"); if (!tok) return alert("Isi token untuk paket ini.");
+  const ref = await addDoc(collection(db, "remedPkg"), {title, mapel: $i("rp_m").value, exam: $i("rp_e").value, form: $i("rp_f").value, nq, wA, deadline: $i("rp_d").value || "", instr: val("rp_i"), open: true, applied: false, at: serverTimestamp()});
+  await setDoc(doc(db, "remedTok", ref.id), {tok});
+  inval("remedPkg", "remedTok"); toast("Paket dibuat"); render();
+};
+A.rptk = async el => { const tok = (prompt("Token baru untuk paket ini:") || "").trim(); if (!tok) return; await setDoc(doc(db, "remedTok", el.dataset.id), {tok}); inval("remedTok"); toast("Token diganti. Murid yang sudah membuka paket tetap terbuka."); render(); };
+A.rpopen = el => { S.rpk = S.rpk === el.dataset.id ? null : el.dataset.id; render(); };
+A.rptog = async el => { const p = (await load("remedPkg")).find(x => x.id === el.dataset.id); if (!p) return; await updateDoc(doc(db, "remedPkg", p.id), {open: p.open === false}); inval("remedPkg"); render(); };
+A.rpdel = async el => { if (!confirm("Hapus paket ini beserta pengerjaan murid?")) return; const id = el.dataset.id; for (const x of (await load("remedSub")).filter(x => x.pid === id)) await deleteDoc(doc(db, "remedSub", x.id)); await deleteDoc(doc(db, "remedPkg", id)); try { await deleteDoc(doc(db, "remedTok", id)); } catch (e) {} if (S.rpk === id) S.rpk = null; inval("remedPkg", "remedSub"); render(); };
+A.rpsave = async () => {
+  const p = (await load("remedPkg")).find(x => x.id === S.rpk); if (!p) return; const subs = await load("remedSub"); let n = 0;
+  const ids = [...document.querySelectorAll('[id^="rt_"]')].map(e => e.id.slice(3));
+  for (const uid of ids) if (!nOk(nNum("rt_" + uid))) return alert("Nilai harus 0-100.");
+  for (const uid of ids) {
+    const t = nNum("rt_" + uid), fb = val("rf_" + uid), sub = subs.find(x => x.uid === uid && x.pid === p.id);
+    if (!sub && t == null && !fb) continue; if (sub && (sub.tScore != null ? sub.tScore : null) === t && (sub.fb || "") === fb) continue;
+    const data = {uid, pid: p.id, tScore: t, fb, tAt: serverTimestamp()}; if (!sub) Object.assign(data, {tries: 0, best: null, link: "", note: ""});
+    await setDoc(doc(db, "remedSub", uid + "_" + p.id), data, {merge: true}); n++;
+  }
+  inval("remedSub"); toast(n ? n + " nilai disimpan" : "Tidak ada perubahan"); const y = window.scrollY; await render(); window.scrollTo(0, y);
+};
+A.rpapply = async () => {
+  const p = (await load("remedPkg")).find(x => x.id === S.rpk); if (!p) return;
+  const cfg = await nCfg(), ds = await loadAll("users", "grades", "remedSub"), gm = Object.fromEntries(ds.grades.map(g => [g.id, g])), plan = {}; let zero = 0, pend = 0;
+  const reqU = new Set((await load("remedReq")).filter(r => r.status !== "ditolak").map(r => r.uid));
+  for (const s of studentsOf(ds)) { if (!reqU.has(s.id)) continue; const v = exOf(gm[s.id] || {}, p.mapel)[p.exam]; if (v == null || v >= cfg.batas) continue; const sub = ds.remedSub.find(x => x.uid === s.id && x.pid === p.id), r = rmScore(p, sub); if (r.pending) { pend++; continue; } plan[s.id] = r.val; if (r.val === 0) zero++; }
+  const n = Object.keys(plan).length;
+  if (!n) return alert("Belum ada nilai yang bisa diterapkan." + (pend ? " " + pend + " murid masih menunggu nilai guru." : ""));
+  if (!confirm("Terapkan nilai remedial " + rmMap(p.mapel) + " " + RM_EX[p.exam] + " ke " + n + " murid" + (zero ? " (" + zero + " murid nilai 0 karena belum mengumpulkan)" : "") + (pend ? ". " + pend + " murid masih menunggu nilaimu dan dilewati" : "") + "? Nilai ujian awal tidak berubah.")) return;
+  const k = p.exam + "Rem";
+  const ok = await nWriteGrades((uid, g0) => { if (!(uid in plan)) return null; const g = normG(g0); g.m = g.m || {}; const e = g.m[p.mapel] = g.m[p.mapel] || {}; e[k] = e[k] == null ? plan[uid] : Math.max(e[k], plan[uid]); return g; });
+  if (ok === false) return;
+  await updateDoc(doc(db, "remedPkg", p.id), {applied: true}); inval("remedPkg");
+  if (Object.values(cfg.pub || {}).some(Boolean)) await syncPub();
+  render();
+};
+
 /* =================== GURU =================== */
 const TABS = [["home", "🏠 Beranda"], ["rekap", "📊 Rekap"], ["indikator", "📈 Indikator"], ["nilai", "🧮 Nilai"], ["absensi", "📍 Absensi"], ["soal", "📝 Soal"], ["praktek", "🎬 Praktek"], ["tugas", "📚 Tugas"], ["logbook", "📒 Logbook"], ["kompetensi", "✅ Kompetensi"], ["ujikom", "🎓 Ujikom"], ["paket", "🧪 Paket Simulasi"], ["simprak", "🛠 Sim. Praktek (awal)"], ["jadwal", "🗓 Jadwal"], ["info", "📢 Info & Backup"]];
 async function teacherRender() {
@@ -2248,7 +2473,7 @@ function nilaiOf(uid, g, ds, cfg, hadir, m) {
   return {NH: r1(NH), K: r1(K), PTS: r1(PTS), PAS: r1(PAS), PAT: r1(PAT), P: r1(P), partial: partialP || P == null || K == null || sikap == null, sikap, hadir: hadir ?? null, rapor: r1(rapor)};
 }
 async function tNilai() {
-  const ds = await loadAll("users", "taskSubs", "simPrak", "packs", "pracScores", "grades", "remedReq", "labResults", "assignments", "practice", "simKel");
+  const ds = await loadAll("users", "taskSubs", "simPrak", "packs", "pracScores", "grades", "remedReq", "labResults", "assignments", "practice", "simKel", "remedPkg", "remedSub", "remedTok");
   const skOpen = !!((await getSet("simkel")) || {}).open;
   const cfg = await nCfg(), studs = studentsOf(ds), gm = Object.fromEntries(ds.grades.map(g => [g.id, g]));
   const v = S.nv || "input", nvb = (k, l) => `<button data-act="nv" data-v="${k}" class="${v === k ? "" : "alt"}" style="padding:8px 10px">${l}</button>`;
@@ -2287,7 +2512,7 @@ async function tNilai() {
       const t = ts(s.id), avg = labAvg(s.id, ds);
       return `<tr><td>${esc(s.name)}</td>${Object.keys(LAB_SYS).map(cell).join("")}<td>${t.length ? `<b>${Math.round(t.reduce((a, r) => a + +r.score, 0) / t.length)}</b> <span class="small">(${t.length}/${nTs} kasus)</span><br><button class="alt" data-act="labresetts" data-u="${s.id}" style="padding:2px 8px">Reset</button>` : "-"}</td>${cell("kq_1")}<td style="${low(avg)}"><b>${avg == null ? "-" : Math.round(avg)}</b></td></tr>`; }).join("")}</table></div></div>` + skTeacherCard(ds, studs, skOpen);
   }
-  if (v === "req") return head + `<div class="card"><h2>Perlu remedial (otomatis)</h2><p class="small">Daftar ini dibuat otomatis dari nilai PTS/PAS/PAT yang masih di bawah batas ${cfg.batas} (setelah nilai remed, kalau sudah diisi). Murid tidak perlu mengajukan dulu. Hilang sendiri dari daftar begitu nilai remed membuatnya mencapai batas.</p>
+  if (v === "req") return head + tRemedBox(ds, cfg, studs, gm) + `<div class="card"><h2>Perlu remedial (otomatis)</h2><p class="small">Daftar ini dibuat otomatis dari nilai PTS/PAS/PAT yang masih di bawah batas ${cfg.batas} (setelah nilai remed, kalau sudah diisi). Murid tidak perlu mengajukan dulu. Hilang sendiri dari daftar begitu nilai remed membuatnya mencapai batas.</p>
     ${needRem.map(({s, items}) => `<div class="item" style="display:block"><b>${esc(s.name)}</b> ${reqBy[s.id] ? pill(reqBy[s.id]) : '<span class="small">belum mengajukan</span>'}<br>${items.map(i => `<span class="small">${i.l} ${i.k}: <b style="color:#dc2626">${i.rem != null ? i.v + " → remed " + i.rem : i.v}</b></span> <button class="alt" style="padding:2px 8px" data-act="nrgo" data-m="${i.m}">Isi remed</button>`).join("<br>")}</div>`).join("") || '<p class="small">Tidak ada murid yang perlu remedial saat ini.</p>'}</div>
     <h2>Pengajuan remedial murid${nReq ? " (" + nReq + " menunggu)" : ""}</h2>${[...ds.remedReq].sort((a, b) => tsOf(b.at) - tsOf(a.at)).map(r => `<div class="card"><div class="item" style="border:0;padding:0"><b>${esc(r.name || "")}</b>${pill(r.status)}</div><div>${esc(r.subject)}</div><p class="small">${esc(r.reason || "")}</p>
       <div class="row2"><input id="rq_${r.id}" placeholder="Balasan (opsional)" value="${esc(r.reply || "")}"><span></span></div><div class="row2" style="margin-top:6px"><button data-act="nrq" data-id="${r.id}" data-s="disetujui">Setujui</button><button class="alt" data-act="nrq" data-id="${r.id}" data-s="ditolak">Tolak</button></div></div>`).join("") || empty("Belum ada pengajuan. Murid mengajukan lewat tombol Remedial di beranda mereka.")}`;
